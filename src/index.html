@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>bugged out — AI recording pendant BLE exposure PoC</title>
-<meta name="description" content="A browser proof of concept: AI recording pendants stream audio over unauthenticated Bluetooth Low Energy.">
+<meta name="description" content="A browser tool that detects AI recording wearables over Bluetooth and, where they are unencrypted, reads them.">
 <!-- CNS design system, vendored into ./assets/design at build time from @chrisns/design -->
 <link rel="stylesheet" href="./assets/design/colors_and_type.css">
 <link rel="stylesheet" href="./assets/design/govbuy.css">
@@ -24,21 +24,20 @@
 
   <section class="hero" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)">
     <div class="hero-body">
-      <span class="eyebrow on-paper">Security research &middot; responsible disclosure</span>
-      <h1 class="hero-headline">The pendant on the next desk is <em>streaming in the clear</em>.</h1>
-      <p class="hero-lede">Six AI recording pendants ship a Bluetooth link with no required pairing, bonding or encryption. Any peer in radio range can read a device and pull its live microphone feed. One device, <em>Limitless</em>, does it right: it bonds and encrypts, so this tool cannot touch it. That is the comparison.</p>
+      <span class="eyebrow on-paper">Security research</span>
+      <h1 class="hero-headline">Most recording wearables are <em>open over Bluetooth</em>.</h1>
+      <p class="hero-lede">These devices sit around the neck or in a pocket, recording. Each allows one Bluetooth connection at a time. Catch one while it is not connected to its owner's phone, whenever that phone is off, out of range or the device is charging, and any peer can read it, pull its live and stored audio, and send it commands. No pairing, no PIN, no encryption. Limitless encrypts its audio, so this still spots it but cannot listen. The rest do not.</p>
       <div class="tag-row">
         <span class="pill bad">no pairing</span>
         <span class="pill bad">no encryption</span>
-        <span class="pill bad">plaintext audio</span>
-        <span class="pill ok">1 of 6 bonds</span>
+        <span class="pill bad">one connection at a time</span>
       </div>
     </div>
     <div class="hero-stats">
-      <div class="stat"><span class="stat-num">6</span><span class="stat-cap">pendants mapped</span></div>
+      <div class="stat"><span class="stat-num">15</span><span class="stat-cap">recorders catalogued</span></div>
+      <div class="stat"><span class="stat-num">6</span><span class="stat-cap">live in this tool</span></div>
       <div class="stat"><span class="stat-num">0</span><span class="stat-cap">PIN prompts</span></div>
-      <div class="stat"><span class="stat-num">3</span><span class="stat-cap">finding classes</span></div>
-      <div class="stat"><span class="stat-num">1</span><span class="stat-cap">done right</span></div>
+      <div class="stat"><span class="stat-num">ALL</span><span class="stat-cap">detectable</span></div>
     </div>
   </section>
 
@@ -46,12 +45,13 @@
     <b>Use on a device you own, or are explicitly authorised to test.</b> Web Bluetooth connects only to the single
     device you pick in the browser dialog. Connecting to, or pulling audio from, a pendant you do not own, or recording
     people without their consent, is unlawful in most places (in the UK, the Computer Misuse Act 1990 and the
-    Investigatory Powers Act 2016). Do not point this at anyone else. This exists to evidence a real flaw for a vendor fix.
+    Investigatory Powers Act 2016). Do not point this at anyone else. This is security research; run it against hardware you own.
   </div>
   <div class="note">
-    Most of these pendants allow a single Bluetooth connection. If the vendor's phone app is connected, this tool cannot
-    connect; disconnect the app first. Live capture and reads are the default. Stored-audio download and the control panel
-    appear only for an Omi, where the full protocol is documented, and the stored download is read only.
+    The opening is a device that is not currently connected to its owner's phone. These pendants accept one connection at a
+    time, so while the owner's app is attached you cannot connect; the moment it is not, you can. On your own device, close
+    the vendor app first. The stored-audio download is read only. The full control set, and the firmware-trust and
+    stored-ring panels, are documented for Omi, where the protocol is known.
   </div>
 
   <section class="section-header"><div class="sh-row"><h2 class="sh-title">Connect</h2></div></section>
@@ -62,7 +62,7 @@
       <span id="connState" class="pill bad">not connected</span>
       <span id="connKind" class="pill unk hide">unknown</span>
     </div>
-    <div class="hint">No PIN or pairing prompt appears for the exposed devices. That absence is the finding. The browser dialog lists every pendant whose service UUID or name it recognises.</div>
+    <div class="hint">The browser dialog lists every recorder whose service UUID or name it recognises, the encrypted ones included, so this detects them all. For the open devices no PIN or pairing prompt appears; you are simply in.</div>
   </div>
 
   <div class="grid2">
@@ -146,9 +146,9 @@
     <div id="storedPlay"></div>
   </div>
 
-  <div class="dash span hide" id="ctrlPanel">
-    <div class="dash-head"><span class="eyebrow on-paper">Unauthenticated writes</span><h3>Device control (write abuse)</h3></div>
-    <div class="hint" style="margin-top:0;margin-bottom:12px">Each button is a single plaintext GATT write any connected peer can send. Red ones are destructive and guarded by a confirm. Use on your own device only.</div>
+  <div class="dash span" id="ctrlPanel">
+    <div class="dash-head"><span class="eyebrow on-paper">What you can do once connected</span><h3>Device control (write abuse)</h3></div>
+    <div class="hint" style="margin-top:0;margin-bottom:12px">Hold the one connection and every button here is a single plaintext GATT write the device accepts with no authentication: mute the mic, buzz it, change the gain, dim the recording LED to nothing, rename it, corrupt its clock, power it off, or wipe its storage. Buttons enable for the characteristics the connected device exposes (the full set on Omi, mute on Bee). Red ones are destructive and guarded by a confirm. Use on your own device only.</div>
     <div class="row">
       <button id="cMute" class="btn" disabled>Mute mic (silent, durable)</button>
       <button id="cUnmute" class="btn" disabled>Unmute</button>
@@ -184,20 +184,20 @@
   </div>
 
   <section class="section-header"><div class="sh-row"><h2 class="sh-title">The <em>catalogue</em></h2></div></section>
-  <p class="section-lede">Six pendants, one app. The single strongest source is the Omi app's own connector code, which doubles as a reverse engineering of each rival's protocol. Every "clear" verdict is one confirmatory BLE sniff from airtight.</p>
-  <div class="dash span">
+  <p class="section-lede">Every recorder here announces itself over Bluetooth, so all of them are detectable, Limitless included. The six marked <span class="tag-live">live</span> are wired into this tool; the rest are catalogued so you can recognise them. "Audio" is whether the stream can actually be pulled: yes where shown, no for the one encrypted device, likely or unknown where nobody has put it on the air yet.</p>
+  <div class="dash span" style="overflow-x:auto">
     <table class="cat">
-      <thead><tr><th>Device</th><th>Service UUID</th><th>Codec</th><th>Bonds?</th><th>Exposure</th><th>Source</th></tr></thead>
+      <thead><tr><th></th><th>Device</th><th>Signature</th><th>Codec</th><th>Detectable</th><th>Audio</th><th>Notes</th><th>Source</th></tr></thead>
       <tbody id="catBody"></tbody>
     </table>
-    <p class="fn" style="margin-top:14px">Limitless is the lone pendant exception: the one device the Omi app is forced to bond with, consistent with its documented Apple AccessorySetupKit authenticated, encrypted transfer. It is now off sale. The Pebble watches sit at the same hardened end, by design; the Pebble Index 01 ring is an open question until someone sniffs it.</p>
+    <p class="fn" style="margin-top:14px">"Detectable" means the device shows up in a scan by its advertised service UUID or name; it says nothing about whether you can read it. The caveat on the "likely" rows: the Omi app's connector code proves the client never bonds, not that the peripheral would refuse an encrypted link. Each of those is one BLE sniff from a firm verdict.</p>
   </div>
 
   <section class="section-header"><div class="sh-row"><h2 class="sh-title">Log</h2></div></section>
   <div class="dash span"><pre id="console"></pre></div>
 
   <footer class="colophon">
-    <p class="cl-fine">Built for responsible disclosure. Styled with the <a href="https://github.com/chrisns/design">CNS design system</a>. Source at <a href="https://github.com/chrisns/bugged-out">chrisns/bugged-out</a>. MIT licensed.</p>
+    <p class="cl-fine">Security research. Styled with the <a href="https://github.com/chrisns/design">CNS design system</a>. Source at <a href="https://github.com/chrisns/bugged-out">chrisns/bugged-out</a>. MIT licensed.</p>
   </footer>
 
 </div>

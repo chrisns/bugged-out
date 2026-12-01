@@ -13,17 +13,24 @@ describe('profiles', () => {
     assert.equal(PROFILES.length, 6);
     assert.equal(new Set(ALL_SERVICES).size, 6);
   });
-  it('marks only Limitless as bonded among connectable devices', () => {
+  it('marks only Limitless as bonded, and detects it anyway', () => {
     assert.deepEqual(PROFILES.filter(p => p.bond).map(p => p.key), ['limitless']);
+    const l = PROFILES.find(p => p.key === 'limitless');
+    assert.equal(l.detectable, true);     // still shows up in a scan
+    assert.equal(l.audioExposed, 'no');   // but audio cannot be pulled
+  });
+  it('gives every connectable device a form factor and detectable flag', () => {
+    assert.ok(PROFILES.every(p => typeof p.form === 'string' && p.form.length > 0));
+    assert.ok(PROFILES.every(p => p.detectable === true));
   });
   it('exposes name prefixes for the browser chooser', () => {
     assert.ok(ALL_NAMES.includes('Omi'));
     assert.ok(ALL_NAMES.includes('Fieldy'));
   });
-  it('includes the Pebble comparison rows', () => {
-    const verdicts = CATALOGUE_EXTRA.map(c => c.verdict);
-    assert.ok(verdicts.includes('secure'));
-    assert.ok(verdicts.includes('unknown'));
+  it('catalogues a wider net of other recorders with evidence verdicts', () => {
+    assert.ok(CATALOGUE_EXTRA.length >= 6);
+    assert.ok(CATALOGUE_EXTRA.some(c => /WIZPR/.test(c.label)));
+    assert.ok(CATALOGUE_EXTRA.every(c => c.audioExposed && c.detectable));
   });
 });
 

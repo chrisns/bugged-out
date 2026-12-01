@@ -80,5 +80,10 @@ audio { width:100%; margin-top:var(--s-3); }
 .cat a { color:var(--pink-deep); text-decoration:none; border-bottom:1px solid rgba(179,14,97,.3); }
 .cat a:hover { color:var(--pink-hot); }
 .cat .nm { font-weight:var(--w-semi); color:var(--ink); }
+.cat td.imgcell { width:60px; padding:6px 10px; }
+.thumb { display:block; width:50px; height:50px; object-fit:contain; background:var(--bone); border:1px solid var(--paper-3); }
+.thumb.ph { background:repeating-linear-gradient(45deg,var(--paper-2),var(--paper-2) 5px,var(--paper-3) 5px,var(--paper-3) 10px); }
+.cat .form { display:block; font-family:var(--font-mono); font-size:10px; letter-spacing:.05em; text-transform:uppercase; color:var(--ink-4); margin-top:3px; }
+.tag-live { display:inline-block; font-family:var(--font-mono); font-size:9px; font-weight:var(--w-med); letter-spacing:.12em; text-transform:uppercase; color:var(--bone); background:var(--pink); padding:2px 6px; vertical-align:middle; }
 .fn { color:var(--ink-4); font-size:12px; }
 .colophon { margin-top:var(--s-7); }

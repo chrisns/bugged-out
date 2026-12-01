@@ -26,24 +26,26 @@ function setConn(t, ok) { const p = $('connState'); p.textContent = t; p.classNa
 // ---------- catalogue ----------
 (function catalogue() {
   const b = $('catBody');
-  const row = (label, service, codec, bondCell, exposure, srcCell) => {
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const pill = v => {
+    const s = v === true ? 'yes' : String(v);
+    if (s === 'no') return '<span class="pill unk">no (encrypted)</span>';
+    if (/^(yes|likely)/i.test(s)) return `<span class="pill bad">${esc(s)}</span>`;
+    return `<span class="pill unk">${esc(s)}</span>`;
+  };
+  const row = (p, live) => {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td><span class="nm">${label}</span></td><td class="mono">${service}</td>`
-      + `<td>${codec}</td><td>${bondCell}</td><td style="max-width:320px">${exposure}</td><td>${srcCell}</td>`;
+    const img = p.img ? `<img class="thumb" src="./assets/img/${esc(p.img)}" alt="${esc(p.label)}" loading="lazy">` : '<span class="thumb ph"></span>';
+    const name = `<span class="nm">${esc(p.label)}</span>${live ? ' <span class="tag-live">live</span>' : ''}<span class="form">${esc(p.form || '')}</span>`;
+    const src = [p.src ? `<a href="${esc(p.src)}" target="_blank" rel="noopener">${live ? 'connector' : 'source'}</a>` : '',
+      p.vendor ? `<a href="${esc(p.vendor)}" target="_blank" rel="noopener">${live ? 'vendor' : 'ref'}</a>` : ''].filter(Boolean).join(' &middot; ') || '-';
+    tr.innerHTML = `<td class="imgcell">${img}</td><td>${name}</td><td class="mono">${esc(p.service)}</td>`
+      + `<td>${esc(p.codec)}</td><td>${pill(p.detectable)}</td><td>${pill(p.audioExposed)}</td>`
+      + `<td style="max-width:300px">${esc(p.exposure)}</td><td>${src}</td>`;
     b.appendChild(tr);
   };
-  for (const p of PROFILES) {
-    row(p.label, p.service, p.codec, p.bond ? '<span class="pill ok">yes</span>' : '<span class="pill bad">no</span>',
-      p.exposure, `<a href="${p.src}" target="_blank" rel="noopener">connector</a> &middot; <a href="${p.vendor}" target="_blank" rel="noopener">vendor</a>`);
-  }
-  for (const p of CATALOGUE_EXTRA) {
-    const bondCell = p.verdict === 'secure' ? '<span class="pill ok">yes</span>'
-      : p.verdict === 'unknown' ? '<span class="pill unk">unknown</span>'
-      : '<span class="pill bad">no</span>';
-    const srcCell = [p.src ? `<a href="${p.src}" target="_blank" rel="noopener">source</a>` : '',
-      p.vendor ? `<a href="${p.vendor}" target="_blank" rel="noopener">ref</a>` : ''].filter(Boolean).join(' &middot; ');
-    row(p.label, p.service, p.codec, bondCell, p.exposure, srcCell || '-');
-  }
+  for (const p of PROFILES) row(p, true);
+  for (const p of CATALOGUE_EXTRA) row(p, false);
 })();
 
 if (!navigator.bluetooth) log('Web Bluetooth unavailable. Use desktop Chrome or Edge over https, localhost or file.', 't-bad');
@@ -68,9 +70,9 @@ $('btnConnect').onclick = async () => {
     $('d-ident').textContent = profile ? profile.label : 'unrecognised';
     $('connKind').textContent = profile ? profile.key : 'unknown'; $('connKind').classList.remove('hide');
     if (profile?.bond) {
-      setConn('connected (bonded + encrypted)', true);
-      $('d-sec').innerHTML = '<span class="pill ok">encrypted (bonded)</span>';
-      log('This device bonds and encrypts. Audio reads require OS pairing and cannot be sniffed. This is the device doing it right.', 't-ok');
+      setConn('detected (encrypted)', true);
+      $('d-sec').innerHTML = '<span class="pill unk">encrypted (bonded)</span>';
+      log('Detected. This device bonds and encrypts, so it shows up here but its audio cannot be pulled without pairing. It is still trackable by its advertisement.', 't-warn');
     } else {
       setConn('connected (unencrypted)', true);
       $('d-sec').innerHTML = '<span class="pill bad">none (plaintext)</span>';
@@ -98,7 +100,10 @@ async function detectProfile() {
   return matchProfile(present);
 }
 function toggleOmiPanels(on) {
-  for (const id of ['trustPanel', 'storedPanel', 'ctrlPanel', 'omiExtra']) $(id).classList.toggle('hide', !on);
+  // The control panel stays visible at all times so the full capability set
+  // (including hiding the recording LED) is on the page; its buttons enable on
+  // connect. The firmware-trust and stored-ring panels are Omi-specific.
+  for (const id of ['trustPanel', 'storedPanel', 'omiExtra']) $(id).classList.toggle('hide', !on);
   if (on) for (const b of ['btnInfo', 'btnPull', 'btnBoot']) $(b).disabled = false;
 }
 
