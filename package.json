@@ -1,0 +1,18 @@
+{
+  "name": "bugged-out",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browser PoC: AI recording pendants stream audio over unauthenticated BLE",
+  "type": "module",
+  "license": "MIT",
+  "author": "Chris Nesbitt-Smith",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test",
+    "test:watch": "node --test --watch",
+    "dev": "node scripts/build.mjs && npx -y http-server dist -p 8000 -c-1"
+  },
+  "dependencies": {
+    "@chrisns/design": "github:chrisns/design"
+  }
+}

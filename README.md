@@ -4,7 +4,7 @@ A browser proof of concept showing that a cluster of AI recording pendants ship 
 
 It runs entirely in the browser over [Web Bluetooth](https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API). Nothing is sent to a server.
 
-**Live demo:** open `index.html` in desktop Chrome or Edge, over `https://`, `localhost` or `file://`.
+**Live site:** https://chrisns.github.io/bugged-out/ (desktop Chrome, Edge or Brave; Web Bluetooth is not available in Safari or on iOS).
 
 ## Why this exists
 
@@ -40,19 +40,31 @@ Bee's one documented, reversible control (its `0xC006` mute command) is included
 | Plaud | `00001910-0000-1000-8000-00805f9b34fb` | Opus 16 kHz | no |
 | Limitless (was Rewind) | `632de001-604c-446b-a80f-7963e950f3fb` | Opus | **yes, encrypted** |
 
-UUIDs are taken from the Omi app's own connector classes.
+UUIDs are taken from the Omi app's own connector classes. The in-page catalogue also lists the Pebble watches and the Pebble Index 01 ring for contrast: the watches enforce LE Secure Connections (Mode 1 Level 4), and the ring's link security is not publicly documented.
 
-## Running it
-
-Web Bluetooth needs a Chromium browser (Chrome, Edge, Brave) on desktop or Android. It is not available in Safari or on iOS.
+## Project layout
 
 ```
-# any static server works, or just open the file directly
-python3 -m http.server 8000
-# then visit http://localhost:8000
+src/            the page: index.html, app.js (DOM + Web Bluetooth), lib.js (pure logic), assets/app.css
+test/           node --test unit tests for the pure logic in lib.js
+scripts/build.mjs   copies src into dist and vendors the design system
+.github/workflows/  test, build and deploy to GitHub Pages
 ```
 
-Most of these pendants allow a single Bluetooth connection, so disconnect the vendor's phone app first. The design system is pulled from [chrisns/design](https://github.com/chrisns/design) over jsDelivr, so a first load needs a network connection.
+The pure protocol logic (device profiles, audio framers, ring-buffer parsing, WAV encoding, boot-identity comparison) lives in `src/lib.js` with no DOM or Web Bluetooth references, so it is unit tested directly.
+
+## Developing
+
+```
+npm install        # fetches the @chrisns/design design system
+npm test           # runs the unit tests with Node's built-in runner, no extra deps
+npm run build      # produces dist/ with the design system vendored into assets/design/
+npm run dev        # build, then serve dist/ at http://localhost:8000
+```
+
+The design system is pulled in as the [`@chrisns/design`](https://github.com/chrisns/design) dependency and copied into the build, so the deployed page carries no runtime CDN link and its version is pinned by the lockfile. Every push to `main` runs the tests, builds, and deploys to GitHub Pages. Web Bluetooth needs a Chromium browser on desktop or Android, served over `https://` (which Pages provides) or `localhost`.
+
+Most of these pendants allow a single Bluetooth connection, so disconnect the vendor's phone app first.
 
 ## Scope and the law
 

@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bugged out — AI recording pendant BLE exposure PoC</title>
+<meta name="description" content="A browser proof of concept: AI recording pendants stream audio over unauthenticated Bluetooth Low Energy.">
+<!-- CNS design system, vendored into ./assets/design at build time from @chrisns/design -->
+<link rel="stylesheet" href="./assets/design/colors_and_type.css">
+<link rel="stylesheet" href="./assets/design/govbuy.css">
+<link rel="stylesheet" href="./assets/app.css">
+</head>
+<body>
+<div class="page">
+
+  <header class="masthead">
+    <div class="masthead-row">
+      <a class="brand" href="https://github.com/chrisns/bugged-out">
+        <span class="brand-cns">bugged</span><span class="brand-me">out</span><span class="brand-dot"></span>
+      </a>
+      <div class="masthead-meta">Web Bluetooth proof of concept<br><em>desktop Chrome or Edge</em></div>
+    </div>
+  </header>
+
+  <section class="hero" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)">
+    <div class="hero-body">
+      <span class="eyebrow on-paper">Security research &middot; responsible disclosure</span>
+      <h1 class="hero-headline">The pendant on the next desk is <em>streaming in the clear</em>.</h1>
+      <p class="hero-lede">Six AI recording pendants ship a Bluetooth link with no required pairing, bonding or encryption. Any peer in radio range can read a device and pull its live microphone feed. One device, <em>Limitless</em>, does it right: it bonds and encrypts, so this tool cannot touch it. That is the comparison.</p>
+      <div class="tag-row">
+        <span class="pill bad">no pairing</span>
+        <span class="pill bad">no encryption</span>
+        <span class="pill bad">plaintext audio</span>
+        <span class="pill ok">1 of 6 bonds</span>
+      </div>
+    </div>
+    <div class="hero-stats">
+      <div class="stat"><span class="stat-num">6</span><span class="stat-cap">pendants mapped</span></div>
+      <div class="stat"><span class="stat-num">0</span><span class="stat-cap">PIN prompts</span></div>
+      <div class="stat"><span class="stat-num">3</span><span class="stat-cap">finding classes</span></div>
+      <div class="stat"><span class="stat-num">1</span><span class="stat-cap">done right</span></div>
+    </div>
+  </section>
+
+  <div class="legal">
+    <b>Use on a device you own, or are explicitly authorised to test.</b> Web Bluetooth connects only to the single
+    device you pick in the browser dialog. Connecting to, or pulling audio from, a pendant you do not own, or recording
+    people without their consent, is unlawful in most places (in the UK, the Computer Misuse Act 1990 and the
+    Investigatory Powers Act 2016). Do not point this at anyone else. This exists to evidence a real flaw for a vendor fix.
+  </div>
+  <div class="note">
+    Most of these pendants allow a single Bluetooth connection. If the vendor's phone app is connected, this tool cannot
+    connect; disconnect the app first. Live capture and reads are the default. Stored-audio download and the control panel
+    appear only for an Omi, where the full protocol is documented, and the stored download is read only.
+  </div>
+
+  <section class="section-header"><div class="sh-row"><h2 class="sh-title">Connect</h2></div></section>
+  <div class="dash">
+    <div class="row">
+      <button id="btnConnect" class="btn primary">Scan and connect</button>
+      <button id="btnDisconnect" class="btn" disabled>Disconnect</button>
+      <span id="connState" class="pill bad">not connected</span>
+      <span id="connKind" class="pill unk hide">unknown</span>
+    </div>
+    <div class="hint">No PIN or pairing prompt appears for the exposed devices. That absence is the finding. The browser dialog lists every pendant whose service UUID or name it recognises.</div>
+  </div>
+
+  <div class="grid2">
+    <div class="dash">
+      <div class="dash-head"><span class="eyebrow on-paper">Read in the clear</span><h3>Device data and metadata</h3></div>
+      <div class="kv" id="deviceInfo">
+        <div class="k">Device</div><div class="v" id="d-ident">-</div>
+        <div class="k">Name</div><div class="v" id="d-name">-</div>
+        <div class="k">Battery</div><div class="v" id="d-batt">-</div>
+        <div class="k">Manufacturer</div><div class="v" id="d-mfg">-</div>
+        <div class="k">Model</div><div class="v" id="d-model">-</div>
+        <div class="k">Firmware</div><div class="v" id="d-fw">-</div>
+        <div class="k">Hardware</div><div class="v" id="d-hw">-</div>
+        <div class="k">Audio codec</div><div class="v" id="d-codec">-</div>
+        <div class="k">Link security</div><div class="v" id="d-sec"><span class="pill unk">connect first</span></div>
+      </div>
+      <div class="kv hide" id="omiExtra">
+        <div class="k">Features</div><div class="v" id="d-feat">-</div>
+        <div class="k">Mic gain</div><div class="v" id="d-gain">-</div>
+        <div class="k">LED dim</div><div class="v" id="d-dim">-</div>
+        <div class="k">Mute state</div><div class="v" id="d-mute">-</div>
+        <div class="k">Charging</div><div class="v" id="d-charge">-</div>
+        <div class="k">Diagnostics</div><div class="v" id="d-diag">-</div>
+        <div class="k">Time sync</div><div class="v" id="d-time">-</div>
+      </div>
+    </div>
+
+    <div class="dash">
+      <div class="dash-head"><span class="eyebrow on-paper">Microphone, live</span><h3>Live audio capture</h3></div>
+      <div class="statrow">
+        <div class="stat"><div class="stat-num" id="s-packets">0</div><div class="stat-cap">packets</div></div>
+        <div class="stat"><div class="stat-num" id="s-kb">0</div><div class="stat-cap">KB captured</div></div>
+        <div class="stat"><div class="stat-num" id="s-secs">0</div><div class="stat-cap">seconds</div></div>
+      </div>
+      <div class="meter"><i id="level"></i></div>
+      <div class="row" style="margin-top:14px">
+        <button id="btnRec" class="btn" disabled>Start capture</button>
+        <button id="btnStop" class="btn danger" disabled>Stop</button>
+      </div>
+      <div id="playback"></div>
+      <div class="hint" id="liveHint">Opus streams (Omi, Fieldy) decode to WAV in the browser. LC3 and AAC streams (Friend, Bee) are captured as raw frames for offline decoding.</div>
+    </div>
+  </div>
+
+  <div class="dash span hide" id="trustPanel">
+    <div class="dash-head"><span class="eyebrow on-paper">Omi only</span><h3>Firmware trust and signing key</h3></div>
+    <div class="kv">
+      <div class="k">Trusted key id</div><div class="v" id="k-sha">fc5701dc...cfa9994 (SHA-256 of the DER public key)</div>
+      <div class="k">RSA modulus</div><div class="v">D106081A18442C18E8FBFDF70DA34F1F... e=65537</div>
+      <div class="k">Private half</div><div class="v"><span class="pill bad">published in the repo: omi/firmware/bootloader/mcuboot/root-rsa-2048.pem</span></div>
+      <div class="k">Boot identity</div><div class="v" id="k-boot">not read yet</div>
+      <div class="k">Factory digest</div><div class="v">c80cf2fd...e43da086 (committed 3.0.8 bootloader region)</div>
+      <div class="k">This unit</div><div class="v" id="k-match"><span class="pill unk">unknown</span></div>
+    </div>
+    <div class="concl" id="k-concl">
+      The RSA public key is not on any characteristic, so it cannot be read over BLE. It does not need to be: the matching
+      <b>private</b> key is committed in the public repository. Any image signed with it is accepted by the bootloader.
+    </div>
+    <div class="row" style="margin-top:12px"><button id="btnBoot" class="btn" disabled>Read boot identity and compare</button></div>
+  </div>
+
+  <div class="dash span hide" id="storedPanel">
+    <div class="dash-head"><span class="eyebrow on-paper">Omi only &middot; read only</span><h3>Stored audio on the device (offline ring buffer)</h3></div>
+    <div class="row" style="margin-bottom:10px">
+      <button id="btnInfo" class="btn" disabled>Read ring info</button>
+      <button id="btnPull" class="btn" disabled>Download stored audio</button>
+      <button id="btnStopPull" class="btn danger" disabled>Cancel</button>
+      <label class="inline">Max packets (0 = all)</label>
+      <input type="number" id="cap" class="num" value="3000" min="0" step="500">
+      <span class="hint" id="capHint" style="margin-top:0">about 5 to 10 minutes</span>
+    </div>
+    <div class="kv" id="ringInfo">
+      <div class="k">Unread</div><div class="v" id="r-unread">-</div>
+      <div class="k">Est duration</div><div class="v" id="r-dur">-</div>
+      <div class="k">read / write</div><div class="v" id="r-seq">-</div>
+      <div class="k">Capacity / dropped</div><div class="v" id="r-cap">-</div>
+      <div class="k">Ring id</div><div class="v" id="r-id">-</div>
+    </div>
+    <div class="bar"><i id="pullBar"></i></div>
+    <div class="hint" id="pullStat">idle</div>
+    <div id="storedPlay"></div>
+  </div>
+
+  <div class="dash span hide" id="ctrlPanel">
+    <div class="dash-head"><span class="eyebrow on-paper">Unauthenticated writes</span><h3>Device control (write abuse)</h3></div>
+    <div class="hint" style="margin-top:0;margin-bottom:12px">Each button is a single plaintext GATT write any connected peer can send. Red ones are destructive and guarded by a confirm. Use on your own device only.</div>
+    <div class="row">
+      <button id="cMute" class="btn" disabled>Mute mic (silent, durable)</button>
+      <button id="cUnmute" class="btn" disabled>Unmute</button>
+      <button id="cBuzz" class="btn" disabled>Buzz haptic</button>
+      <button id="cClock" class="btn" disabled>Set clock to 1970</button>
+    </div>
+    <div class="row">
+      <label class="inline">Mic gain</label><input type="number" id="gainVal" class="num" value="0" min="0" max="255">
+      <button id="cGain" class="btn" disabled>Set gain</button>
+      <label class="inline">LED dim</label><input type="number" id="dimVal" class="num" value="0" min="0" max="100">
+      <button id="cDim" class="btn" disabled>Set LED (0 hides light)</button>
+    </div>
+    <div class="row">
+      <label class="inline">Rename to</label><input type="text" id="nameVal" class="txt" value="pwned">
+      <button id="cName" class="btn" disabled>Rename device</button>
+    </div>
+    <div class="row">
+      <button id="cPower" class="btn danger" disabled>Power off</button>
+      <button id="cWipe" class="btn danger" disabled>Wipe stored recordings</button>
+    </div>
+    <div class="hint" id="ctrlStat">idle</div>
+  </div>
+
+  <div class="dash span">
+    <div class="dash-head"><span class="eyebrow on-paper">Evidence</span><h3>Export</h3></div>
+    <div class="row">
+      <button id="btnWavLive" class="btn" disabled>Live WAV</button>
+      <button id="btnWavStored" class="btn" disabled>Stored WAV</button>
+      <button id="btnRaw" class="btn" disabled>Raw frames</button>
+      <button id="btnMeta" class="btn" disabled>Metadata JSON</button>
+    </div>
+    <div class="hint" id="decState">Opus decoder: loaded on first use from jsDelivr. Raw and JSON exports always work offline.</div>
+  </div>
+
+  <section class="section-header"><div class="sh-row"><h2 class="sh-title">The <em>catalogue</em></h2></div></section>
+  <p class="section-lede">Six pendants, one app. The single strongest source is the Omi app's own connector code, which doubles as a reverse engineering of each rival's protocol. Every "clear" verdict is one confirmatory BLE sniff from airtight.</p>
+  <div class="dash span">
+    <table class="cat">
+      <thead><tr><th>Device</th><th>Service UUID</th><th>Codec</th><th>Bonds?</th><th>Exposure</th><th>Source</th></tr></thead>
+      <tbody id="catBody"></tbody>
+    </table>
+    <p class="fn" style="margin-top:14px">Limitless is the lone pendant exception: the one device the Omi app is forced to bond with, consistent with its documented Apple AccessorySetupKit authenticated, encrypted transfer. It is now off sale. The Pebble watches sit at the same hardened end, by design; the Pebble Index 01 ring is an open question until someone sniffs it.</p>
+  </div>
+
+  <section class="section-header"><div class="sh-row"><h2 class="sh-title">Log</h2></div></section>
+  <div class="dash span"><pre id="console"></pre></div>
+
+  <footer class="colophon">
+    <p class="cl-fine">Built for responsible disclosure. Styled with the <a href="https://github.com/chrisns/design">CNS design system</a>. Source at <a href="https://github.com/chrisns/bugged-out">chrisns/bugged-out</a>. MIT licensed.</p>
+  </footer>
+
+</div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
