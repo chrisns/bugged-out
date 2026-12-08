@@ -29,13 +29,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Rewrite SSH submodule URLs to HTTPS (whad-lib)
-        run: |
-          git config --global url."https://github.com/".insteadOf "git@github.com:"
-          git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
+      - name: Fetch firmware submodule (first level)
+        run: git submodule update --init takeover-poc/fw
 
-      - name: "Fetch firmware submodule (recursive: whad-lib, nanopb)"
-        run: git submodule update --init --recursive takeover-poc/fw
+      - name: "Fetch whad-lib + nanopb over HTTPS (default .gitmodules uses SSH)"
+        run: |
+          git -C takeover-poc/fw config --file .gitmodules submodule.whad-lib.url https://github.com/whad-team/whad-lib.git
+          git -C takeover-poc/fw submodule sync --recursive
+          git -C takeover-poc/fw submodule update --init --recursive
 
       - name: Apply the 2M attack-mod patch
         run: git -C takeover-poc/fw apply --verbose "$GITHUB_WORKSPACE/takeover-poc/fw-2m-attack-mod.patch"
@@ -136,19 +137,27 @@ jobs:
       - name: Export Zephyr CMake package
         run: cd ncs && west zephyr-export
 
-      - name: Build omi-attacker, omi-mitm, omi-jammer
+      - name: Build the standalone boards
         run: |
           mkdir -p "$GITHUB_WORKSPACE/zephyr-dist"
           cd ncs
-          for app in omi-attacker omi-mitm omi-jammer; do
-            echo "::group::build $app"
+          # build_app <src-dir> <out-basename> [extra west/cmake args...]
+          build_app() {
+            local src="$1" out="$2"; shift 2
+            echo "::group::build $out"
             west build -b xiao_ble -p always -S cdc-acm-console \
-              -s "$GITHUB_WORKSPACE/project/takeover-poc/$app" \
-              -d "$GITHUB_WORKSPACE/build-$app"
-            cp "$GITHUB_WORKSPACE/build-$app/zephyr/zephyr.uf2" "$GITHUB_WORKSPACE/zephyr-dist/$app.uf2"
-            cp "$GITHUB_WORKSPACE/build-$app/zephyr/zephyr.hex" "$GITHUB_WORKSPACE/zephyr-dist/$app.hex"
+              -s "$GITHUB_WORKSPACE/project/takeover-poc/$src" \
+              -d "$GITHUB_WORKSPACE/build-$out" "$@"
+            cp "$GITHUB_WORKSPACE/build-$out/zephyr/zephyr.uf2" "$GITHUB_WORKSPACE/zephyr-dist/$out.uf2"
+            cp "$GITHUB_WORKSPACE/build-$out/zephyr/zephyr.hex" "$GITHUB_WORKSPACE/zephyr-dist/$out.hex"
             echo "::endgroup::"
-          done
+          }
+          build_app omi-attacker omi-attacker
+          build_app omi-jammer   omi-jammer
+          # omi-mitm ships in two variants: field (real-MAC clone) and bench/verify
+          # (random-MAC clone, the default in main.c).
+          build_app omi-mitm     omi-mitm        -- -DDIAG_RANDOM_CLONE=0
+          build_app omi-mitm     omi-mitm-verify -- -DDIAG_RANDOM_CLONE=1
           ls -l "$GITHUB_WORKSPACE/zephyr-dist"
 
       - uses: actions/upload-artifact@v4
@@ -217,13 +226,49 @@ jobs:
             echo "tag=${{ steps.tag.outputs.new_tag }}" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Compose release notes
+        if: steps.ver.outputs.tag != ''
+        env:
+          CHANGELOG: ${{ steps.tag.outputs.changelog }}
+        run: |
+          cat > notes.md <<'EOF'
+          ## takeover-poc: firmware + tooling
+
+          A **generic, device-agnostic BLE GATT-proxy MITM** for the whole class
+          of unencrypted-GATT, no-bonding BLE wearables. Omi is the first worked
+          example; the same firmware applies to Fieldy and similar AI-pendant /
+          wearable devices.
+
+          **Hard ceiling:** any device or app that encrypts GATT or requires
+          LE Secure Connections bonding cannot be MITM'd without the pairing
+          keys. This tooling targets unencrypted, unbonded GATT only.
+
+          ### Artifacts
+          - `butterfly-xiao.{hex,uf2}` + `butterfly-xiao-fwupgrade.zip` - ButteRFly
+            RF board (XIAO nRF52840) with the 2M-PHY sniff/jam attack mod.
+          - `omi-attacker.uf2` - single-chip multi-role board: occupy the real
+            device and impersonate it to the phone.
+          - `omi-mitm.uf2` - GATT-proxy MITM, **field** build: clones the target's
+            real MAC so a victim phone auto-reconnects to the proxy.
+          - `omi-mitm-verify.uf2` - same MITM, **bench** build: random-MAC clone,
+            to sidestep a host's stale GATT cache when verifying the mirror.
+          - `omi-jammer.uf2` - raw-radio jammer board.
+          - `VictimBT.app.zip` - relocatable macOS victim-central harness.
+
+          Standalone firmware flashes via the Adafruit UF2 bootloader (app @ 0x1000).
+          Authorised security research on the owner's own devices only.
+          EOF
+          if [ -n "$CHANGELOG" ]; then
+            { printf '\n---\n\n'; printf '%s\n' "$CHANGELOG"; } >> notes.md
+          fi
+
       - name: Publish GitHub Release
         if: steps.ver.outputs.tag != ''
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: ${{ steps.ver.outputs.tag }}
-          body: ${{ steps.tag.outputs.changelog }}
+          body_path: notes.md
           fail_on_unmatched_files: true
           files: |
             artifacts/butterfly-xiao-firmware/*
