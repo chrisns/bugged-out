@@ -50,7 +50,7 @@ jobs:
       ARM_TC: arm-gnu-toolchain-14.3.rel1-x86_64-arm-none-eabi
       SDK_DIR: nRF5_SDK_17.1.0_ddde560
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Fetch firmware submodule (first level)
         run: git submodule update --init takeover-poc/fw
@@ -118,7 +118,7 @@ jobs:
         working-directory: takeover-poc/fw
         run: ls -l dist/
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: butterfly-xiao-firmware
           path: |
@@ -129,7 +129,7 @@ jobs:
 
   zephyr:
     name: Standalone boards (NCS v2.7.0 / Zephyr, XIAO BLE)
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     container:
       image: ghcr.io/nrfconnect/sdk-nrf-toolchain:v2.7.0@sha256:b481467f39ed524a2cb23fed8b9dcdc1e4f60972988b913c386538953c929247
     defaults:
@@ -139,7 +139,7 @@ jobs:
       - name: Trust workspace dirs (container runs as root)
         run: git config --global --add safe.directory '*'
 
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           path: project
 
@@ -187,7 +187,7 @@ jobs:
           build_app fake-wearable fake-wearable-encrypted -- -DEXTRA_CONF_FILE=prj-encrypted.conf
           ls -l "$GITHUB_WORKSPACE/zephyr-dist"
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: omi-zephyr-firmware
           path: zephyr-dist/*
@@ -197,7 +197,7 @@ jobs:
     name: VictimBT.app (macOS)
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
@@ -213,7 +213,7 @@ jobs:
       - name: Build relocatable VictimBT.app
         run: bash takeover-poc/build-victimbt.sh
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: VictimBT-app
           path: takeover-poc/dist/VictimBT.app.zip
@@ -227,18 +227,18 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
 
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: artifacts
 
       - name: Auto semver tag (on main pushes)
         id: tag
         if: github.ref == 'refs/heads/main'
-        uses: mathieudutour/github-tag-action@a22cf08638b34d5badda920f9daf6e72c477b07b # v6.2
+        uses: mathieudutour/github-tag-action@af99e60ce8132224b8e6ebab5023449fe256ed46 # v7.0.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           default_bump: patch
@@ -295,7 +295,7 @@ jobs:
 
       - name: Publish GitHub Release
         if: steps.ver.outputs.tag != ''
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: ${{ steps.ver.outputs.tag }}
