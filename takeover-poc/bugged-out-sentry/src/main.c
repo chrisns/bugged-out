@@ -1395,7 +1395,7 @@ static void display_thread(void)
 		k_msleep(1000);
 	}
 }
-K_THREAD_DEFINE(disp_tid, 2560, display_thread, NULL, NULL, NULL, 6, 0, 0);
+K_THREAD_DEFINE(disp_tid, 3072, display_thread, NULL, NULL, NULL, 6, 0, 0);
 
 int main(void)
 {

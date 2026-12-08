@@ -23,6 +23,7 @@ LOG_MODULE_REGISTER(sydisp, LOG_LEVEL_INF);
 #define H 240
 #define CX 120
 #define CY 120
+#define STRIP_H 20   /* blit height: keeps each display_write within the SPI transfer limit */
 
 /* RGB565 from 8-bit components */
 #define RGB(r, g, b) ((uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
@@ -94,6 +95,7 @@ static void batt_ring(int pct, uint16_t fg)
 int display_init(void)
 {
 	disp = DEVICE_DT_GET(DT_CHOSEN(zephyr_display));
+	for (int i = 0; i < 20 && !device_is_ready(disp); i++) k_msleep(100);   /* wait for the driver */
 	if (!device_is_ready(disp)) { LOG_WRN("display not ready (wiring/SPI?)"); return -1; }
 	if (bl.port) gpio_pin_configure_dt(&bl, GPIO_OUTPUT_ACTIVE);   /* backlight on */
 	display_blanking_off(disp);
@@ -150,6 +152,12 @@ void display_show(const struct disp_state *s)
 	else strcpy(line, "-- %");
 	draw_text_center(CX, 190, line, 2, s->charging ? C_GREEN : (s->batt_pct >= 0 && s->batt_pct < 15 ? C_RED : C_PINK));
 
-	struct display_buffer_descriptor desc = { .buf_size = sizeof fb, .width = W, .pitch = W, .height = H };
-	display_write(disp, 0, 0, &desc, fb);
+	/* Blit in horizontal strips. A single 240x240 (115 KB) write overruns the SPI/driver
+	 * one-shot transfer limit and paints nothing; the working reference writes in strips. */
+	for (int y = 0; y < H; y += STRIP_H) {
+		int h = (y + STRIP_H <= H) ? STRIP_H : (H - y);
+		struct display_buffer_descriptor desc = {
+			.buf_size = (size_t)W * h * sizeof(uint16_t), .width = W, .pitch = W, .height = h };
+		display_write(disp, 0, y, &desc, &fb[y * W]);
+	}
 }
