@@ -9,11 +9,34 @@ name: takeover-poc build
 # Artifacts land on every push/PR; a push to main auto-tags (semver) and cuts a
 # GitHub Release with every artifact attached.
 
+# Only firmware/app source (or this workflow) builds and releases. Docs,
+# READMEs, the webpage and CI-dependency bumps do not cut a release.
 on:
   push:
     branches: [main]
-    tags: ["v*.*.*"]
+    paths:
+      - 'takeover-poc/fw'
+      - 'takeover-poc/fw-2m-attack-mod.patch'
+      - 'takeover-poc/omi-attacker/**'
+      - 'takeover-poc/omi-mitm/**'
+      - 'takeover-poc/omi-jammer/**'
+      - 'takeover-poc/fake-wearable/**'
+      - 'takeover-poc/victim.py'
+      - 'takeover-poc/victimbt_entry.py'
+      - 'takeover-poc/build-victimbt.sh'
+      - '.github/workflows/takeover-poc.yml'
   pull_request:
+    paths:
+      - 'takeover-poc/fw'
+      - 'takeover-poc/fw-2m-attack-mod.patch'
+      - 'takeover-poc/omi-attacker/**'
+      - 'takeover-poc/omi-mitm/**'
+      - 'takeover-poc/omi-jammer/**'
+      - 'takeover-poc/fake-wearable/**'
+      - 'takeover-poc/victim.py'
+      - 'takeover-poc/victimbt_entry.py'
+      - 'takeover-poc/build-victimbt.sh'
+      - '.github/workflows/takeover-poc.yml'
   workflow_dispatch:
 
 permissions:
