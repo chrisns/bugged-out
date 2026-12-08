@@ -70,13 +70,30 @@ implied, — absent, · not researched, 🔒 bonded.
 
 | Device (link) | Occupy | Buzz | LED/flash | Mute | Power off | Mic gain | Set clock | Tag/mark | AI cmd | Speaker/TTS | Storage | OTA | Factory reset |
 |---|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|:--:|
-| Omi / Friend (BasedHardware) / OpenGlass (open) | ✅ | ✅ | ✅ | ◐ | ◐ | ✅ | ◐ | ◑ | — | ◐ | ◐ | ◐? | · |
-| Bee (Bee / Amazon) (open) | ◐ | · | · | ◐ | · | · | · | · | · | · | · | · | · |
+| Omi / Friend (BasedHardware) / OpenGlass (open) | ✅ | ✅ | ✅ | ◐ | ◐ | ✅ | ◐ | ◑ | — | — | ◐ | — | — |
+| Fieldy 3 / Compass (Field Labs) (open) | ◐ | ◐ | ◐ | ◐ | ◐ | · | ◐ | — | — | — | ◐ | ◐ | — |
+| Plaud (Note / NotePin / Note Pro) (🔒) | ◐ | · | · | · | · | · | ◐ | ◐ | — | — | ◐ | ◐ | ◐ |
+| Even Realities G1 (🔒) | ◐ | — | — | ◐ | · | · | · | — | ◐ | — | — | · | — |
+| Brilliant Labs Frame / Halo (open) | ◐ | — | ◐ | — | ◐ | — | ◐ | ◐ | ◐ | — | ◐ | ◐ | ◐ |
+| Mentra / MentraOS (Nex spec) (open) | ◐ | — | — | ◐ | · | ◐ | ◐ | ◑ | ◐ | ◐ | ◐ | — | ◐ |
+| SoniCloud (CB08 / QS668 / pnote) (open) | ◐ | — | — | — | — | — | ◐ | — | — | — | ◐ | ◐ | ◐ |
+| EyeVue E09 (ODM family) (open) | ◐ | — | — | — | — | — | ◐ | — | ◐ | — | ◐ | ◐ | — |
+| Wizpr Ring (VTouch) (open) | ◐ | — | — | — | — | — | — | ◑ | — | — | — | · | — |
+| reSpeaker Clip (Seeed) (🔒) | ◐ | — | ◐ | ◐ | · | ◐ | ◐ | ◐ | — | — | ◐ | ◐ | ◐ |
+| Bee (Bee / Amazon) (open) | · | · | · | ◐ | · | · | · | · | · | · | · | · | · |
+| Limitless Pendant (🔒) | — | · | · | · | · | · | · | · | · | · | · | · | · |
 
 Sources for each row are in [`sentry/capabilities.json`](sentry/capabilities.json).
-The standout is the Omi family: on a link with no pairing it exposes a settable
-clock, a writable **speaker characteristic (audio injection, make the bug talk)**,
-button/tag events, and stored-recording access, alongside buzz, LED, mute and power.
+
+### Standout findings
+
+- Brilliant Frame / Halo: arbitrary Lua CODE EXECUTION over BLE. The TX char 7a230003-... evaluates raw Lua in an on-device REPL on a bare connection; filesystem delete, clock, camera and reset all follow. The single most dangerous surface in the set.
+- AI / assistant command injection: EyeVue E09 (open link: wake word 0x97, voice command 0x06), Even Realities G1 (START_AI 0xF5, OPEN_MIC 0x0E, plus HUD text/notification injection, but bonded), and Mentra (set_mic_state).
+- Speaker / TTS audio-out injection: Mentra Nex spec only (audio_rx, 0xA0 TTS stream). Most pure recorders have no speaker; Omi's speaker char is compiled out of the shipping build.
+- Open storage exfiltration and destruction over an unbonded link: SoniCloud (full list/download/delete-all on char ae21) and Omi (ring info/read/advance; partly mitigated by gating storage on a bound time-sync epoch). Plaud exposes it only on legacy plain firmware; reSpeaker behind Just-Works pairing. EyeVue E09 even bridges to WiFi with a hardcoded AP password '12345678'.
+- Clock / RTC tampering is near-universal and usually open: Omi (19B10031), Fieldy (0x2A2B), Plaud (cmd 4), SoniCloud (syncTime 0), EyeVue (CMD_TIME 0x59), Mentra (SyncClock), reSpeaker (AT+TIME). Several devices refuse to record until the clock is set, so an open RTC write is both a timestamp-tamper vector and a denial lever.
+- OTA posture: Omi is the good case (open SMP transport, but MCUboot enforces RSA-2048 signed images). Fieldy exposes MCUmgr/SMP with no auth and signing is an open question. reSpeaker ships the default signing key and its BLE-path enforcement is unconfirmed.
+- Factory reset / wipe over BLE: confirmed on Mentra (factory_reset), reSpeaker (AT+FACTORY / AT+FORMAT also wipes the SD card), and Plaud (delete-all + depair). Omi, Fieldy and EyeVue restrict full reset to a physical action.
 
 ## Does the audio reach the browser
 

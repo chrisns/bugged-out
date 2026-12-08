@@ -1,22 +1,101 @@
 {
-  "version": 1,
+  "version": 2,
   "generated": "2026-12-08",
-  "notes": "Device-specific control/command capabilities over BLE, for the feature matrix. Only the GENERIC capabilities (detect, occupy, live/file audio intercept, MITM relay) are derived from signatures.json by scope and audio_path. This file records the BESPOKE control surface we have actually mapped from a primary source (device firmware, official SDK, app decompile or protocol doc), because those need per-device reverse engineering, not just an open link. Values: proven = we fired it on hardware; char = the characteristic/command exists on an unauthenticated link but we have not fired it; events = readable/subscribable events (e.g. button taps); likely = strongly implied by the source; no = not present; unknown = not researched. 'link' is open (unbonded, man-in-the-middle-able) or bonded.",
+  "notes": "Device-specific control/command capabilities over BLE, for the feature matrix. The GENERIC capabilities (detect, occupy, live/file audio intercept, MITM relay) are derived from signatures.json by scope and audio_path. This file records the BESPOKE control surface mapped from a primary source (device firmware, official SDK, app decompile or protocol RE), which needs per-device reverse engineering, not just an open link. Values: proven = fired on hardware in this project; char = command/characteristic documented on the link; events = readable/subscribable events only (not injectable); likely = strongly implied; no = not present or disabled in the shipping build; unknown = not researched. 'link' is open (unbonded, man-in-the-middle-able) or bonded. Per-cell nuances (e.g. a capability gated behind a bond on an otherwise-open device) are in each row's note.",
   "columns": ["occupy", "buzz", "led", "mute", "power", "mic_gain", "set_clock", "tag_mark", "ai_command", "speaker_tts", "storage", "ota", "factory_reset"],
+  "highlights": [
+    "Brilliant Frame / Halo: arbitrary Lua CODE EXECUTION over BLE. The TX char 7a230003-... evaluates raw Lua in an on-device REPL on a bare connection; filesystem delete, clock, camera and reset all follow. The single most dangerous surface in the set.",
+    "AI / assistant command injection: EyeVue E09 (open link: wake word 0x97, voice command 0x06), Even Realities G1 (START_AI 0xF5, OPEN_MIC 0x0E, plus HUD text/notification injection, but bonded), and Mentra (set_mic_state).",
+    "Speaker / TTS audio-out injection: Mentra Nex spec only (audio_rx, 0xA0 TTS stream). Most pure recorders have no speaker; Omi's speaker char is compiled out of the shipping build.",
+    "Open storage exfiltration and destruction over an unbonded link: SoniCloud (full list/download/delete-all on char ae21) and Omi (ring info/read/advance; partly mitigated by gating storage on a bound time-sync epoch). Plaud exposes it only on legacy plain firmware; reSpeaker behind Just-Works pairing. EyeVue E09 even bridges to WiFi with a hardcoded AP password '12345678'.",
+    "Clock / RTC tampering is near-universal and usually open: Omi (19B10031), Fieldy (0x2A2B), Plaud (cmd 4), SoniCloud (syncTime 0), EyeVue (CMD_TIME 0x59), Mentra (SyncClock), reSpeaker (AT+TIME). Several devices refuse to record until the clock is set, so an open RTC write is both a timestamp-tamper vector and a denial lever.",
+    "OTA posture: Omi is the good case (open SMP transport, but MCUboot enforces RSA-2048 signed images). Fieldy exposes MCUmgr/SMP with no auth and signing is an open question. reSpeaker ships the default signing key and its BLE-path enforcement is unconfirmed.",
+    "Factory reset / wipe over BLE: confirmed on Mentra (factory_reset), reSpeaker (AT+FACTORY / AT+FORMAT also wipes the SD card), and Plaud (delete-all + depair). Omi, Fieldy and EyeVue restrict full reset to a physical action."
+  ],
   "capabilities": [
     {
       "device": "Omi / Friend (BasedHardware) / OpenGlass",
       "link": "open",
       "occupy": "proven", "buzz": "proven", "led": "proven", "mute": "char", "power": "char", "mic_gain": "proven",
-      "set_clock": "char", "tag_mark": "events", "ai_command": "no", "speaker_tts": "char", "storage": "char", "ota": "likely", "factory_reset": "unknown",
-      "source": "omi firmware transport.c (settings 19B10011 ledDim / 19B10012 micGain / 19B10015 mute / 19B10016 power / 19B10014 name, all BT_GATT_PERM_WRITE, no bonding; time-sync 19B10031 WRITE sets the RTC and timestamps recordings; speaker 19B10003 WRITE plays audio OUT of the device; button service = tap events), haptic.c (cab1ab96 buzz, proven felt), storage.c (3029578x list/read stored audio). buzz/led/micGain bench-proven in this project; the rest are characteristics present on the open link."
+      "set_clock": "char", "tag_mark": "events", "ai_command": "no", "speaker_tts": "no", "storage": "char", "ota": "no", "factory_reset": "no",
+      "source": "omi firmware transport.c/haptic.c/storage.c, all control chars PERM_WRITE with no bonding: ledDim/micGain/mute/power/name writable (buzz/led/micGain bench-proven here); time-sync 19B10031 WRITE sets the RTC; storage 3029578x ring opcodes list/read, gated on a bound time-sync epoch; button service = tap events (notify-only, not injectable); speaker 19B10003 WRITE exists but is compiled out (CONFIG_OMI_ENABLE_SPEAKER off) in the shipping build; OTA is MCUmgr/SMP over an open transport but images are RSA-2048 signed (enforced), so no unsigned push; no BLE full-wipe."
+    },
+    {
+      "device": "Fieldy 3 / Compass (Field Labs)",
+      "link": "open",
+      "occupy": "char", "buzz": "char", "led": "char", "mute": "char", "power": "char", "mic_gain": "unknown",
+      "set_clock": "char", "tag_mark": "no", "ai_command": "no", "speaker_tts": "no", "storage": "char", "ota": "char", "factory_reset": "no",
+      "source": "heybeaux/fieldy-local protocol.md (FL3B fw3.3.5): audio/record/mute/LED/haptic/sleep/time and SMP need no bond; set-clock 0x2A2B (device will not record until the clock is set); stored-file sync needs a Just-Works bond and deletes from the device; MCUmgr/SMP exposed with NO auth (signature enforcement an open question); full reset is physical (10s hold)."
+    },
+    {
+      "device": "Plaud (Note / NotePin / Note Pro)",
+      "link": "bonded",
+      "occupy": "char", "buzz": "unknown", "led": "unknown", "mute": "unknown", "power": "unknown", "mic_gain": "unknown",
+      "set_clock": "char", "tag_mark": "char", "ai_command": "no", "speaker_tts": "no", "storage": "char", "ota": "char", "factory_reset": "char",
+      "source": "roopen219/plaude-archiver (Note Pro fw1.0.0): fw-dependent crypto. Protocol <20 is plain (open): set-clock cmd 4, storage list 26 / dl 28 / del-one 31 / del-all 104, appFotaPush, depair/reset. Protocol 20 = RSA + ChaCha20; protocol 30 = ECDH P-256. Modern Note Pro ships encrypted, so the surface is bonded there; cloud-side AI only."
+    },
+    {
+      "device": "Even Realities G1",
+      "link": "bonded",
+      "occupy": "char", "buzz": "no", "led": "no", "mute": "char", "power": "unknown", "mic_gain": "unknown",
+      "set_clock": "unknown", "tag_mark": "no", "ai_command": "char", "speaker_tts": "no", "storage": "no", "ota": "unknown", "factory_reset": "no",
+      "source": "emingenc/even_glasses + MentraOS EvenRealitiesG1SGC: both arms OS-bonded. START_AI 0xF5 and OPEN_MIC 0x0E (assistant/mic command injection), plus HUD text/notification/bitmap injection. No speaker, keeps no recordings. All behind the OS bond."
+    },
+    {
+      "device": "Brilliant Labs Frame / Halo",
+      "link": "open",
+      "occupy": "char", "buzz": "no", "led": "char", "mute": "no", "power": "char", "mic_gain": "no",
+      "set_clock": "char", "tag_mark": "char", "ai_command": "char", "speaker_tts": "no", "storage": "char", "ota": "char", "factory_reset": "char",
+      "source": "brilliantlabsAR/frame-sdk-python bluetooth.py/files.py: ARBITRARY LUA RCE. send_lua() writes raw Lua to TX char 7a230003-... and the on-device REPL evaluates it on a bare bleak connect, no app-layer auth (0x01 data, 0x03 break, 0x04 reset VM). Every capability here (filesystem read/write/delete, clock, camera, reset) is reachable through Lua. No speaker. fw update over BLE with no app-layer auth; image signing unconfirmed."
+    },
+    {
+      "device": "Mentra / MentraOS (Nex spec)",
+      "link": "open",
+      "occupy": "char", "buzz": "no", "led": "no", "mute": "char", "power": "unknown", "mic_gain": "char",
+      "set_clock": "char", "tag_mark": "events", "ai_command": "char", "speaker_tts": "char", "storage": "char", "ota": "no", "factory_reset": "char",
+      "source": "MentraOS firmware-spec.mdx + mentraos_ble.proto: set_mic_state and transcription (AI command), audio_rx with 0xA0 stream_id=TTS (speaker/TTS out on speaker-equipped Nex), SyncClock{epoch_ms}, Live file chars 72FF/73FF (no delete cmd), factory_reset (0x02 proto), button/photo events. Auth is advisory in the spec ('implement bonding'); G1 path is bonded, Mentra Live bonding unknown. Nex findings are from an OEM reference contract, not proven on a shipping unit."
+    },
+    {
+      "device": "SoniCloud (CB08 / QS668 / pnote)",
+      "link": "open",
+      "occupy": "char", "buzz": "no", "led": "no", "mute": "no", "power": "no", "mic_gain": "no",
+      "set_clock": "char", "tag_mark": "no", "ai_command": "no", "speaker_tts": "no", "storage": "char", "ota": "char", "factory_reset": "char",
+      "source": "SonicloudTech/sonicloud_opensdk pnote-flutter-sdk commands.dart: write char ae21, no per-command auth (optional AuthKey). set-clock syncTime 0; full storage list 0 / dl 2,12 / del 8 / del-all 9; Beken 'BK' OTA flow (signing unknown)."
+    },
+    {
+      "device": "EyeVue E09 (ODM family)",
+      "link": "open",
+      "occupy": "char", "buzz": "no", "led": "no", "mute": "no", "power": "no", "mic_gain": "no",
+      "set_clock": "char", "tag_mark": "no", "ai_command": "char", "speaker_tts": "no", "storage": "char", "ota": "char", "factory_reset": "no",
+      "source": "sctg e09-reverse Constants.swift: write char aa13, open. Wake word 0x97 and voice command 0x06 (assistant command injection), CMD_TIME 0x59 (names files), storage over BLE plus a WiFi bridge OPEN_WIFI 0x39 with a hardcoded AP password '12345678' and delete 0x44/0x00; 3rd service AE00/01/02 is a vendor OTA (auth unknown); full reset is a hardware button."
+    },
+    {
+      "device": "Wizpr Ring (VTouch)",
+      "link": "open",
+      "occupy": "char", "buzz": "no", "led": "no", "mute": "no", "power": "no", "mic_gain": "no",
+      "set_clock": "no", "tag_mark": "events", "ai_command": "no", "speaker_tts": "no", "storage": "no", "ota": "unknown", "factory_reset": "no",
+      "source": "vtouchio wizpr-ring-core constants.rs: plain connect, live PCM stream only (no stored files). Click is a notify-out event; SDK exposes only a LOCK operation. SECURITY.md concedes SDK hiding is not access control."
+    },
+    {
+      "device": "reSpeaker Clip (Seeed)",
+      "link": "bonded",
+      "occupy": "char", "buzz": "no", "led": "char", "mute": "char", "power": "unknown", "mic_gain": "char",
+      "set_clock": "char", "tag_mark": "char", "ai_command": "no", "speaker_tts": "no", "storage": "char", "ota": "char", "factory_reset": "char",
+      "source": "Seeed wiki + Seeed-Studio/reSpeaker_Clip at_commands.c: Just-Works pairing (unauthenticated, no MITM protection). AT+MARK (tag a moment), AT+TIME (set clock), AT+LIST/DOWNLOAD/DELETE (storage), AT+DFU to MCUboot/SMP (ships the default RSA key; BLE-path signing enforcement unconfirmed), AT+FACTORY / AT+FORMAT / AT+PAIR=reset (wipes the SD card)."
     },
     {
       "device": "Bee (Bee / Amazon)",
-      "link": "open",
-      "occupy": "char", "buzz": "unknown", "led": "unknown", "mute": "char", "power": "unknown", "mic_gain": "unknown",
+      "link": "unknown",
+      "occupy": "unknown", "buzz": "unknown", "led": "unknown", "mute": "char", "power": "unknown", "mic_gain": "unknown",
       "set_clock": "unknown", "tag_mark": "unknown", "ai_command": "unknown", "speaker_tts": "unknown", "storage": "unknown", "ota": "unknown", "factory_reset": "unknown",
-      "source": "src/lib.js bee profile: control char 05e1f93c-..., mute 0xC006 and battery 0xC00F documented unauthenticated; link unbonded. Only mute mapped."
+      "source": "src/lib.js bee profile documents mute 0xC006 and battery 0xC00F on an unbonded control char, but no full BLE protocol RE exists publicly (only the cloud REST API)."
+    },
+    {
+      "device": "Limitless Pendant",
+      "link": "bonded",
+      "occupy": "no", "buzz": "unknown", "led": "unknown", "mute": "unknown", "power": "unknown", "mic_gain": "unknown",
+      "set_clock": "unknown", "tag_mark": "unknown", "ai_command": "unknown", "speaker_tts": "unknown", "storage": "unknown", "ota": "unknown", "factory_reset": "unknown",
+      "source": "limitless.ai/privacy + FCC 2BL99-LSPT01: Apple accessory authentication per vendor (unverified); bonded/encrypted, so the control surface is out of reach."
     }
   ]
 }

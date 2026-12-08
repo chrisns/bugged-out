@@ -107,10 +107,13 @@ def main():
         w(f"| {e['device']} ({link}) | " + " | ".join(cells) + " |")
     w("")
     w("Sources for each row are in [`sentry/capabilities.json`](sentry/capabilities.json).")
-    w("The standout is the Omi family: on a link with no pairing it exposes a settable")
-    w("clock, a writable **speaker characteristic (audio injection, make the bug talk)**,")
-    w("button/tag events, and stored-recording access, alongside buzz, LED, mute and power.")
     w("")
+    if cap.get("highlights"):
+        w("### Standout findings")
+        w("")
+        for h in cap["highlights"]:
+            w(f"- {h}")
+        w("")
     w("## Does the audio reach the browser")
     w("")
     w("Two separate paths. The **served Web Bluetooth page** connects directly to a handful")
