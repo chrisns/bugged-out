@@ -31,7 +31,7 @@ LOG_MODULE_REGISTER(sydisp, LOG_LEVEL_INF);
 #define C_WHITE  RGB(0xFF, 0xFF, 0xFF)
 #define C_PINK   RGB(0xFF, 0x1F, 0x8E)   /* brand highlight */
 #define C_DIM    RGB(0x7A, 0x7A, 0x88)   /* secondary text */
-#define C_RINGBG RGB(0x24, 0x24, 0x2C)   /* unfilled gauge track */
+#define C_RINGBG RGB(0x16, 0x16, 0x1C)   /* unfilled gauge track (dim, so the fill stands out) */
 #define C_GREEN  RGB(0x2A, 0xD0, 0x70)   /* charging / healthy */
 #define C_RED    RGB(0xFF, 0x33, 0x44)   /* low battery */
 
@@ -95,9 +95,9 @@ static void batt_ring(int pct, uint16_t fg)
 {
 	if (pct < 0) pct = 0;
 	if (pct > 100) pct = 100;
-	const int r_out = 118, r_in = 111;
+	const int r_out = 119, r_in = 116;   /* thin gauge right at the rim (a few px) */
 	const double fill_deg = pct * 3.6;
-	for (double t = 0.0; t < 360.0; t += 0.25) {
+	for (double t = 0.0; t < 360.0; t += 0.2) {
 		double rad = t * (M_PI / 180.0);
 		double sx = sin(rad), sy = -cos(rad);   /* t=0 at top, clockwise, screen y down */
 		uint16_t c = (t <= fill_deg) ? fg : C_RINGBG;

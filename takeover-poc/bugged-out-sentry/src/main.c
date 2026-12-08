@@ -1328,17 +1328,26 @@ K_THREAD_DEFINE(usbcmd_tid, 1024, usb_cmd_thread, NULL, NULL, NULL, 7, 0, 0);
 
 /* hands-free reflash: 1200bps touch */
 #define ADAFRUIT_UF2_MAGIC 0x57
+static bool cdc_touched_1200(const struct device *d)
+{
+	uint32_t baud = 0;
+	return d && device_is_ready(d) &&
+	       uart_line_ctrl_get(d, UART_LINE_CTRL_BAUD_RATE, &baud) == 0 && baud == 1200;
+}
 static void bootloader_touch_thread(void)
 {
-	const struct device *cdc = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
-	if (!device_is_ready(cdc)) return;
+	/* Watch BOTH CDC ports: the console (snippet_cdc_acm_console_uart) and the other
+	 * ACM (usb_cdc_acm_uart). The console port blocks a host open on macOS, so a 1200
+	 * touch only lands cleanly on the other one; watching both makes hands-free reflash
+	 * work whichever port the host can open. */
+	const struct device *cdc0 = DEVICE_DT_GET(DT_CHOSEN(zephyr_console));
+	const struct device *cdc1 = DEVICE_DT_GET(DT_NODELABEL(usb_cdc_acm_uart));
 	while (1) {
-		uint32_t baud = 0;
-		if (uart_line_ctrl_get(cdc, UART_LINE_CTRL_BAUD_RATE, &baud) == 0 && baud == 1200) {
+		if (cdc_touched_1200(cdc0) || cdc_touched_1200(cdc1)) {
 			nrf_power_gpregret_set(NRF_POWER, 0, ADAFRUIT_UF2_MAGIC);
 			sys_reboot(SYS_REBOOT_COLD);
 		}
-		k_sleep(K_MSEC(200));
+		k_sleep(K_MSEC(150));
 	}
 }
 K_THREAD_DEFINE(btldr_tid, 768, bootloader_touch_thread, NULL, NULL, NULL, 7, 0, 0);
