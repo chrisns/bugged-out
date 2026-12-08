@@ -10,6 +10,11 @@ const STA = "b0dd1e55-0004-4b7a-9c3e-0f1a2b3c4d5e";
 const $ = (id) => document.getElementById(id);
 const devs = new Map();           // addr -> record
 let server = null, cmdChar = null;
+let targetMac = null;             // MAC of the device the board currently holds, or null
+let targetMode = "scan";          // scan | held | mitm | buzz (from the status channel)
+
+// Bare MAC from an address string (drops the " (random)"/" (public)" suffix), upper-cased.
+function macOf(s){ const m = (s||"").match(/([0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5})/); return m ? m[1].toUpperCase() : null; }
 
 function log(m){ const c=$("sy-console"); if(!c) return; c.textContent += m+"\n"; c.scrollTop=c.scrollHeight; }
 
@@ -48,11 +53,15 @@ function render(){
     const w = warmth(d.rssi);
     const inScope = !!(d.scope && d.scope.startsWith("in-scope"));
     const caps = capsFor(d.dev, d.scope);
+    const isTarget = targetMac && macOf(d.addr) === targetMac;      // this device is the one held
+    const otherHeld = targetMac && !isTarget;                       // a different device is held
+    const modeName = targetMode === "mitm" ? "MITM ACTIVE" : targetMode === "buzz" ? "BUZZING" : "TAKEN OVER";
     const div = document.createElement("div");
-    div.className = "dev";
+    div.className = "dev" + (isTarget ? " held" : "");
     div.innerHTML = `
       <div class="dev-top">
         <span class="dev-name">${esc(d.dev)}</span>
+        ${isTarget ? `<span class="pill bad" style="background:#b00020;color:#fff">${modeName}</span>` : ""}
         <span class="pill ${inScope?'bad':'unk'}">${esc(d.scope||"")}</span>
         <span class="dev-addr">${esc(d.addr)}${d.name?(" · '"+esc(d.name)+"'"):""}</span>
       </div>
@@ -69,19 +78,25 @@ function render(){
       const actions = document.createElement("div");
       actions.className = "dev-actions"; actions.style.cssText = "margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px";
       const grp = (text) => { const s=document.createElement("span"); s.textContent=text; s.style.cssText="font-size:12px;opacity:.65;margin-left:6px"; actions.appendChild(s); };
-      const mkT = (cls, text, op, label) => { const b=document.createElement("button"); b.className=cls; b.textContent=text; b.onclick=()=>sendTarget(d.addr,op,label); actions.appendChild(b); };
-      const mkC = (text, sel, value, label) => { const b=document.createElement("button"); b.className="btn"; b.textContent=text; b.onclick=()=>sendCtrl(d.addr,sel,value,label); actions.appendChild(b); };
-      if (isOmiFamily(d.dev)) {
-        grp("control writes:");
-        mkT("btn", "Buzz", 0x01, "Buzz");
-        mkC("Flash LED", 0x11, [0x00], "Flash LED (ledDim)");
-        mkC("Mute mic", 0x15, [0x01], "Mute mic");
-        mkC("Set clock", 0x31, epochLE(), "Set target clock");
-        mkC("Power off", 0x16, [0x01], "Power off");
+      const mkBtn = (cls, text, onclick) => { const b=document.createElement("button"); b.className=cls; b.textContent=text; b.onclick=onclick; actions.appendChild(b); return b; };
+      if (isTarget) {
+        // This device is held/MITM'd: the only action is to let it go.
+        mkBtn("btn danger", targetMode === "mitm" ? "Stop MITM / Release" : "Release", () => release());
+      } else if (otherHeld) {
+        // The board holds one device at a time; disable actions on the rest.
+        grp("busy with another target — release it first");
+      } else {
+        if (isOmiFamily(d.dev)) {
+          grp("control writes:");
+          mkBtn("btn", "Flash LED", () => sendCtrl(d.addr, 0x11, [0x00], "Flash LED (ledDim)"));
+          mkBtn("btn", "Mute mic", () => sendCtrl(d.addr, 0x15, [0x01], "Mute mic"));
+          mkBtn("btn", "Set clock", () => sendCtrl(d.addr, 0x31, epochLE(), "Set target clock"));
+          mkBtn("btn", "Power off", () => sendCtrl(d.addr, 0x16, [0x01], "Power off"));
+        }
+        grp("occupy:");
+        mkBtn("btn danger", "Take over", () => sendTarget(d.addr, 0x03, "Take over (hold off-air)"));
+        mkBtn("btn danger", "MITM", () => sendTarget(d.addr, 0x05, "Full man-in-the-middle (mirror + clone)"));
       }
-      grp("occupy:");
-      mkT("btn danger", "Take over", 0x03, "Take over (hold off-air)");
-      mkT("btn danger", "MITM", 0x05, "Full man-in-the-middle (mirror + clone)");
       div.appendChild(actions);
     }
     el.appendChild(div);
@@ -153,11 +168,14 @@ function release(){
 function onStatus(ev){
   let r; try { r = JSON.parse(new TextDecoder().decode(ev.target.value)); } catch(e){ return; }
   const held = r.mode && r.mode !== "scan";
+  targetMode = r.mode || "scan";
+  targetMac = held ? macOf(r.target) : null;
   $("sy-mode").textContent = held ? (r.mode+": "+r.target) : "scanning";
   $("sy-mode").className = held ? "pill bad" : "pill good";
   $("sy-btnRelease").disabled = !held;
   const clk = r.clock ? (", board clock "+tstr(r.clock)) : ", board clock unset";
   log("status: "+r.mode+(held?(" "+r.target):"")+clk);
+  render();   // reflect the held device in the list (highlight + Release)
 }
 
 async function connect(){
@@ -186,6 +204,7 @@ function onDisc(){
   $("sy-connState").textContent="not connected"; $("sy-connState").className="pill bad";
   $("sy-btnConnect").disabled=false; $("sy-btnDisconnect").disabled=true; cmdChar=null;
   $("sy-mode").textContent="scanning"; $("sy-mode").className="pill good"; $("sy-btnRelease").disabled=true;
+  targetMac=null; targetMode="scan"; render();
   log("sentry disconnected");
 }
 

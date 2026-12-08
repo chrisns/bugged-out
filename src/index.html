@@ -11,7 +11,8 @@
 <link rel="stylesheet" href="./assets/app.css">
 <style>
   .dev-list { display:flex; flex-direction:column; gap:10px; }
-  .dev { border:1px solid var(--rule,#ddd); border-radius:10px; padding:12px 14px; }
+  .dev { border:1px solid var(--rule,#ddd); border-radius:10px; padding:12px 14px; transition:border-color .2s, box-shadow .2s, background .2s; }
+  .dev.held { border-color:#b00020; border-width:2px; box-shadow:0 0 0 3px #b0002022; background:#b0002008; }
   .dev-top { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
   .dev-name { font-weight:700; font-size:1.05rem; }
   .dev-addr { font-family:ui-monospace,Menlo,monospace; font-size:.8rem; opacity:.7; }
@@ -47,8 +48,8 @@
       </div>
     </div>
     <div class="hero-stats">
-      <div class="stat"><span class="stat-num">15</span><span class="stat-cap">recorders catalogued</span></div>
-      <div class="stat"><span class="stat-num">6</span><span class="stat-cap">live in this tool</span></div>
+      <div class="stat"><span class="stat-num" id="stat-catalogued">15</span><span class="stat-cap">recorders catalogued</span></div>
+      <div class="stat"><span class="stat-num" id="stat-live">6</span><span class="stat-cap">live in this tool</span></div>
       <div class="stat"><span class="stat-num">0</span><span class="stat-cap">PIN prompts</span></div>
       <div class="stat"><span class="stat-num">ALL</span><span class="stat-cap">detectable</span></div>
     </div>
@@ -92,8 +93,8 @@
     <div class="hint" style="margin-top:8px;line-height:1.55">
       Each in-scope device above lists what is <strong>achievable</strong> on it and shows live buttons. Everything is a write to an <strong>unencrypted, unpaired</strong> characteristic. A control write occupies the device, writes, and releases, so it <strong>only works while the device is free of its own phone</strong>.
       <ul style="margin:8px 0 0 18px">
-        <li><strong>Control writes</strong> (Omi family): <em>Buzz</em> (haptic), <em>Flash LED</em> (the reliable, visible one), <em>Mute mic</em>, <em>Power off</em> (where the build exposes the characteristic), and <em>Set clock</em> — writing the device RTC, which timestamps its own recordings, so an attacker controls or destroys their forensic time.</li>
-        <li><strong>Occupy</strong>: <em>Take over</em> holds it off-air from its own app; <em>MITM</em> clones it and relays to the victim's app. These two prompt first; the control writes fire directly.</li>
+        <li><strong>Control writes</strong> (Omi family): <em>Flash LED</em> (the reliable, visible one), <em>Mute mic</em>, <em>Power off</em> (where the build exposes the characteristic), and <em>Set clock</em> — writing the device RTC, which timestamps its own recordings, so an attacker controls or destroys their forensic time. (Haptic buzz is also writable; it is in the capability list, not a button.)</li>
+        <li><strong>Occupy</strong>: <em>Take over</em> holds it off-air from its own app; <em>MITM</em> clones it and relays to the victim's app. These two prompt first; the control writes fire directly. Once a device is held it is <strong>highlighted</strong> and its button becomes <em>Release</em>; the board holds one device at a time, so the others' controls disable until you release.</li>
         <li><strong>Firmware flash (OTA/DFU)</strong>: shown per device as a verdict, not an action here. The ceiling is signing: Omi's OTA is open-transport but RSA-2048 signed (no unsigned push); some open devices (e.g. Fieldy) expose unauthenticated SMP, and Brilliant glasses take arbitrary Lua over BLE. See <a href="https://github.com/chrisns/bugged-out/blob/main/takeover-poc/FEATURE-MATRIX.md">the feature matrix</a>.</li>
       </ul>
       The board's own clock is set from this browser on connect, so the detection log above is wall-clock timestamped.
@@ -254,7 +255,7 @@
   </div>
 
   <section class="section-header"><div class="sh-row"><h2 class="sh-title">The <em>catalogue</em></h2></div></section>
-  <p class="section-lede">Every recorder here announces itself over Bluetooth, so all of them are detectable, Limitless included. The six marked <span class="tag-live">live</span> are wired into this tool; the rest are catalogued so you can recognise them. "Audio" is whether the stream can actually be pulled: yes where shown, no for the one encrypted device, likely or unknown where nobody has put it on the air yet.</p>
+  <p class="section-lede">The full catalogue, generated from the detection signatures the board itself uses, so these numbers are real. Every device here announces itself over Bluetooth, so all of them are detectable. The ones tagged <span class="tag-live">live</span> are wired into this tool and can be read directly from the browser; the rest are catalogued so you can recognise them. "Audio" is whether the stream can actually be pulled: yes for an open device, no for a bonded or encrypted one, unknown where nobody has put it on the air yet.</p>
   <div class="dash span" style="overflow-x:auto">
     <table class="cat">
       <thead><tr><th></th><th>Device</th><th>Signature</th><th>Codec</th><th>Detectable</th><th>Audio</th><th>Notes</th><th>Source</th></tr></thead>
