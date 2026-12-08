@@ -129,7 +129,7 @@ jobs:
 
   zephyr:
     name: Standalone boards (NCS v2.7.0 / Zephyr, XIAO BLE)
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     container:
       image: ghcr.io/nrfconnect/sdk-nrf-toolchain:v2.7.0@sha256:b481467f39ed524a2cb23fed8b9dcdc1e4f60972988b913c386538953c929247
     defaults:
