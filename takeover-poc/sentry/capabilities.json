@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "generated": "2026-12-08",
+  "notes": "Device-specific control/command capabilities over BLE, for the feature matrix. Only the GENERIC capabilities (detect, occupy, live/file audio intercept, MITM relay) are derived from signatures.json by scope and audio_path. This file records the BESPOKE control surface we have actually mapped from a primary source (device firmware, official SDK, app decompile or protocol doc), because those need per-device reverse engineering, not just an open link. Values: proven = we fired it on hardware; char = the characteristic/command exists on an unauthenticated link but we have not fired it; events = readable/subscribable events (e.g. button taps); likely = strongly implied by the source; no = not present; unknown = not researched. 'link' is open (unbonded, man-in-the-middle-able) or bonded.",
+  "columns": ["occupy", "buzz", "led", "mute", "power", "mic_gain", "set_clock", "tag_mark", "ai_command", "speaker_tts", "storage", "ota", "factory_reset"],
+  "capabilities": [
+    {
+      "device": "Omi / Friend (BasedHardware) / OpenGlass",
+      "link": "open",
+      "occupy": "proven", "buzz": "proven", "led": "proven", "mute": "char", "power": "char", "mic_gain": "proven",
+      "set_clock": "char", "tag_mark": "events", "ai_command": "no", "speaker_tts": "char", "storage": "char", "ota": "likely", "factory_reset": "unknown",
+      "source": "omi firmware transport.c (settings 19B10011 ledDim / 19B10012 micGain / 19B10015 mute / 19B10016 power / 19B10014 name, all BT_GATT_PERM_WRITE, no bonding; time-sync 19B10031 WRITE sets the RTC and timestamps recordings; speaker 19B10003 WRITE plays audio OUT of the device; button service = tap events), haptic.c (cab1ab96 buzz, proven felt), storage.c (3029578x list/read stored audio). buzz/led/micGain bench-proven in this project; the rest are characteristics present on the open link."
+    },
+    {
+      "device": "Bee (Bee / Amazon)",
+      "link": "open",
+      "occupy": "char", "buzz": "unknown", "led": "unknown", "mute": "char", "power": "unknown", "mic_gain": "unknown",
+      "set_clock": "unknown", "tag_mark": "unknown", "ai_command": "unknown", "speaker_tts": "unknown", "storage": "unknown", "ota": "unknown", "factory_reset": "unknown",
+      "source": "src/lib.js bee profile: control char 05e1f93c-..., mute 0xC006 and battery 0xC00F documented unauthenticated; link unbonded. Only mute mapped."
+    }
+  ]
+}

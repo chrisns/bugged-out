@@ -107,8 +107,13 @@ app, plus the earlier radio-research firmware.
   link opened before the MITM stays live and keeps driving the board throughout. If
   that link is ever lost, a **USB console side-channel** is the guaranteed backstop:
   over the same CDC console, independent of any radio, `l` lists detected devices
-  with an index, `s` prints the current mode and target, and `m`/`t`/`b`/`r` run
-  MITM / takeover / buzz / release against an index. Stranding the board in a MITM
+  with an index, `s` prints the current mode and target, `m`/`t`/`b`/`r` run
+  MITM / takeover / buzz / release against an index, and `T<epoch>` sets the
+  board clock. The browser also sets the clock automatically on connect (command
+  `0x06`), so the detection log is wall-clock timestamped: the board has no RTC,
+  only uptime, and a real timestamp on each sighting is what lets you later
+  correlate when (and, with signal strength over time, roughly where) a recording
+  device was encountered. Stranding the board in a MITM
   with no BLE control and releasing it purely over USB is part of the bring-up test.
 - **[`bugged-out-jammer/`](bugged-out-jammer/)** — a raw-radio broadband sweep jammer (no BLE
   stack). Documented as much for its negative result as its positive one: a
