@@ -94,13 +94,24 @@ app, plus the earlier radio-research firmware.
   recording-device beacons), records each hit (address, name, RSSI, matched
   device, scope), and exposes a Sentry GATT so a phone or the
   [Web Bluetooth page](../src/index.html#sentry) gets live detections. From there
-  it drives, on command, a **buzz** (one haptic pulse), a **takeover** (occupy and
-  hold the target off-air from its own app), or a **full MITM** (occupy, mirror the
-  whole GATT, clone the target's identity onto a second BLE identity, advertise the
-  impersonating clone, and relay its notifications): the complete
-  [`bugged-out-mitm`](bugged-out-mitm/) pipeline, folded in as a mode you select at
-  runtime. The signature table is the research in
+  it drives, on command, a **takeover** (occupy and hold the target off-air from its
+  own app) or a **full MITM** (occupy, mirror the whole GATT, clone the target's
+  identity onto a second BLE identity, advertise the impersonating clone, and relay
+  its notifications): the complete [`bugged-out-mitm`](bugged-out-mitm/) pipeline,
+  folded in as a mode you select at runtime. The signature table is the research in
   [`docs-evidence/`](docs-evidence/) made executable.
+
+  **Once a device is held, the board does on-air everything the phone app can, read
+  back and write, driven by what that firmware actually exposes** (discovered by
+  characteristic UUID, not fixed handles, so it adapts across firmware versions). It
+  reads the device's live levels (battery, codec, mic gain, LED, mute, name) and
+  reports them over a Sentry INFO characteristic, and it writes: a latching **buzz**
+  (one haptic pulse every ~1.2 s until stopped), **mute / unmute** (the mute
+  characteristic on current firmware, or by zeroing mic gain on older builds that
+  lack it), **LED off / on**, **mic gain**, **set clock** (to now, or to 1970 to
+  wreck the recording timestamps), and **rename** where the device-name
+  characteristic exists. The browser panel offers only what the held device has and
+  labels the rest "not on this firmware".
 
   **You never lose the board while it is impersonating something.** The control
   advert and the clone each run as their own extended-advertising set, so a control
@@ -108,8 +119,9 @@ app, plus the earlier radio-research firmware.
   that link is ever lost, a **USB console side-channel** is the guaranteed backstop:
   over the same CDC console, independent of any radio, `l` lists detected devices
   with an index, `s` prints the current mode and target, `m`/`t`/`b`/`r` run
-  MITM / takeover / buzz / release against an index, and `T<epoch>` sets the
-  board clock. The browser also sets the clock automatically on connect (command
+  MITM / takeover / buzz / release against an index, `i` reads the held device's
+  settings, `F`/`G` and `M`/`U` and `J`/`K` write LED / mute / mic-gain over the
+  held link, and `T<epoch>` sets the board clock. The browser also sets the clock automatically on connect (command
   `0x06`), so the detection log is wall-clock timestamped: the board has no RTC,
   only uptime, and a real timestamp on each sighting is what lets you later
   correlate when (and, with signal strength over time, roughly where) a recording
