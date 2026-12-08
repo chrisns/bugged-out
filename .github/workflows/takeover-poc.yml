@@ -9,11 +9,34 @@ name: takeover-poc build
 # Artifacts land on every push/PR; a push to main auto-tags (semver) and cuts a
 # GitHub Release with every artifact attached.
 
+# Only firmware/app source (or this workflow) builds and releases. Docs,
+# READMEs, the webpage and CI-dependency bumps do not cut a release.
 on:
   push:
     branches: [main]
-    tags: ["v*.*.*"]
+    paths:
+      - 'takeover-poc/fw'
+      - 'takeover-poc/fw-2m-attack-mod.patch'
+      - 'takeover-poc/omi-attacker/**'
+      - 'takeover-poc/omi-mitm/**'
+      - 'takeover-poc/omi-jammer/**'
+      - 'takeover-poc/fake-wearable/**'
+      - 'takeover-poc/victim.py'
+      - 'takeover-poc/victimbt_entry.py'
+      - 'takeover-poc/build-victimbt.sh'
+      - '.github/workflows/takeover-poc.yml'
   pull_request:
+    paths:
+      - 'takeover-poc/fw'
+      - 'takeover-poc/fw-2m-attack-mod.patch'
+      - 'takeover-poc/omi-attacker/**'
+      - 'takeover-poc/omi-mitm/**'
+      - 'takeover-poc/omi-jammer/**'
+      - 'takeover-poc/fake-wearable/**'
+      - 'takeover-poc/victim.py'
+      - 'takeover-poc/victimbt_entry.py'
+      - 'takeover-poc/build-victimbt.sh'
+      - '.github/workflows/takeover-poc.yml'
   workflow_dispatch:
 
 permissions:
@@ -43,7 +66,7 @@ jobs:
 
       - name: Cache ARM toolchain + nRF5 SDK
         id: cache-tc
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
             takeover-poc/fw/.toolchain
@@ -106,7 +129,7 @@ jobs:
 
   zephyr:
     name: Standalone boards (NCS v2.7.0 / Zephyr, XIAO BLE)
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     container:
       image: ghcr.io/nrfconnect/sdk-nrf-toolchain:v2.7.0@sha256:b481467f39ed524a2cb23fed8b9dcdc1e4f60972988b913c386538953c929247
     defaults:
@@ -122,7 +145,7 @@ jobs:
 
       - name: Cache NCS v2.7.0 workspace
         id: cache-ncs
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ncs
           key: ncs-v2.7.0-v1
@@ -158,6 +181,10 @@ jobs:
           # (random-MAC clone, the default in main.c).
           build_app omi-mitm     omi-mitm        -- -DDIAG_RANDOM_CLONE=0
           build_app omi-mitm     omi-mitm-verify -- -DDIAG_RANDOM_CLONE=1
+          # fake-wearable: synthetic rival peripheral, proves the attack is
+          # device-agnostic (open) and that encryption walls it (encrypted).
+          build_app fake-wearable fake-wearable-open
+          build_app fake-wearable fake-wearable-encrypted -- -DEXTRA_CONF_FILE=prj-encrypted.conf
           ls -l "$GITHUB_WORKSPACE/zephyr-dist"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -172,7 +199,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
 
@@ -253,6 +280,10 @@ jobs:
           - `omi-mitm-verify.uf2` - same MITM, **bench** build: random-MAC clone,
             to sidestep a host's stale GATT cache when verifying the mirror.
           - `omi-jammer.uf2` - raw-radio jammer board.
+          - `fake-wearable-open.uf2` - synthetic rival peripheral with
+            unencrypted GATT: proves the MITM is device-agnostic.
+          - `fake-wearable-encrypted.uf2` - same peripheral with bonded/encrypted
+            GATT: proves encryption walls the attack.
           - `VictimBT.app.zip` - relocatable macOS victim-central harness.
 
           Standalone firmware flashes via the Adafruit UF2 bootloader (app @ 0x1000).

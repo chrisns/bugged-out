@@ -144,18 +144,20 @@ async def cmd_capture(args):
         else:
             cur.extend(payload)
 
+    audio_uuid = getattr(args, "audio_uuid", None) or AUDIO_DATA
+    codec_uuid = getattr(args, "codec_uuid", None) or AUDIO_CODEC
     try:
         async with BleakClient(dev, timeout=20.0) as client:
             print(f"[victim] CONNECTED to {dev.address}")
             try:
-                codec = await client.read_gatt_char(AUDIO_CODEC)
-                print(f"[victim] audioCodec = {list(codec)} (21 = Opus 16kHz)")
+                codec = await client.read_gatt_char(codec_uuid)
+                print(f"[victim] codec = {list(codec)} (21 = Opus 16kHz)")
             except Exception as e:
                 print("[victim] codec read note:", e)
-            await client.start_notify(AUDIO_DATA, on_audio)
-            print(f"[victim] subscribed to audioData; capturing {args.secs:.0f}s ...")
+            await client.start_notify(audio_uuid, on_audio)
+            print(f"[victim] subscribed to {audio_uuid}; capturing {args.secs:.0f}s ...")
             await asyncio.sleep(args.secs)
-            await client.stop_notify(AUDIO_DATA)
+            await client.stop_notify(audio_uuid)
             if cur:
                 frames.append(bytes(cur))
     except Exception as e:
@@ -163,10 +165,10 @@ async def cmd_capture(args):
 
     print(f"[victim] received {notif_count} notifications -> {len(frames)} reassembled frames")
     if frames:
-        marker = b"VICTORY-FRAME"
-        hit = sum(1 for f in frames if marker in f)
-        if hit:
-            print(f"[victim] *** {hit} frames carry the attacker marker 'VICTORY-FRAME' -> impersonation delivered ***")
+        for marker in (b"VICTORY-FRAME", b"FIELDY-LIVE-MITM"):
+            hit = sum(1 for f in frames if marker in f)
+            if hit:
+                print(f"[victim] *** {hit} frames carry the marker {marker.decode()!r} -> relayed through the MITM ***")
         # save raw frames length-prefixed for later decode
         out = bytearray()
         for f in frames:
@@ -175,6 +177,31 @@ async def cmd_capture(args):
         open(path, "wb").write(out)
         print(f"[victim] saved frames to {path}")
 
+
+
+WRITABLE = {"micGain": omi("0012"), "ledDim": omi("0011"), "mute": omi("0013")}
+
+async def cmd_poke(args):
+    """Write a setting THROUGH the clone. The board's mirror_write forwards it to
+    the real device; watch the board log for 'write-forward VERIFIED' to confirm
+    the real device honoured it (the clone's own read-back is the cached value)."""
+    dev = await find_omi(args.scan_secs)
+    if dev is None:
+        return
+    uuid = WRITABLE.get(args.char, args.char)
+    data = bytes.fromhex(args.value)
+    try:
+        async with BleakClient(dev, timeout=20.0) as client:
+            print(f"[victim] CONNECTED to {dev.address}; writing {args.char}=0x{data.hex()} via the clone")
+            await client.write_gatt_char(uuid, data, response=True)
+            print(f"[victim] wrote {len(data)} byte(s) to {uuid} (forwarded to the real device by the MITM)")
+            try:
+                rb = await client.read_gatt_char(uuid)
+                print(f"[victim] clone read-back {args.char} = 0x{bytes(rb).hex()} (cached at connect; board log has the live value)")
+            except Exception as e:
+                print(f"[victim] clone read-back note: {e}")
+    except Exception as e:
+        print(f"[victim] poke error: {e}")
 
 
 async def cmd_scanall(args):
@@ -211,7 +238,14 @@ def main():
     s = sub.add_parser("read"); s.set_defaults(fn=cmd_read)
     s = sub.add_parser("scanall"); s.set_defaults(fn=cmd_scanall)
     s = sub.add_parser("services"); s.set_defaults(fn=cmd_services)
-    s = sub.add_parser("capture"); s.add_argument("--secs", type=float, default=15.0); s.set_defaults(fn=cmd_capture)
+    s = sub.add_parser("poke")
+    s.add_argument("--char", default="ledDim", help="micGain|ledDim|mute or a full UUID")
+    s.add_argument("--value", default="10", help="hex byte(s) to write, e.g. 10")
+    s.set_defaults(fn=cmd_poke)
+    s = sub.add_parser("capture"); s.add_argument("--secs", type=float, default=15.0)
+    s.add_argument("--audio-uuid", dest="audio_uuid", default=None, help="audio notify char UUID (default = Omi 19b10001)")
+    s.add_argument("--codec-uuid", dest="codec_uuid", default=None, help="codec read char UUID (default = Omi 19b10002)")
+    s.set_defaults(fn=cmd_capture)
     s = sub.add_parser("hold"); s.add_argument("--secs", type=float, default=60.0); s.set_defaults(fn=cmd_hold)
     s = sub.add_parser("loop")
     s.add_argument("--secs", type=float, default=4.0, help="hold time per round")

@@ -11,8 +11,11 @@ __pycache__/
 victim_cmd.txt
 victim_app.log
 
-# Zephyr/NCS build output (omi-attacker, omi-mitm, omi-jammer, ...)
+# Zephyr/NCS build output (omi-attacker, omi-mitm, omi-jammer, fake-wearable, ...)
+# note: build-*/ (dirs) catches fake-wearable's build-open/ build-enc/ while
+# leaving build-fw.sh and build-victimbt.sh (files) tracked.
 build/
+build-*/
 # PyInstaller output from build-victimbt.sh
 dist/
 # Third-party tool cloned in-tree (its own git repo; not ours to vendor)
