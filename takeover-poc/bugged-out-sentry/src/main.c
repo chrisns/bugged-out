@@ -27,6 +27,7 @@
 #include <stdio.h>
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/drivers/uart.h>
+#include <zephyr/drivers/adc.h>
 #include <stdlib.h>
 #include <hal/nrf_power.h>
 #include "display.h"
@@ -1342,6 +1343,36 @@ static void bootloader_touch_thread(void)
 }
 K_THREAD_DEFINE(btldr_tid, 768, bootloader_touch_thread, NULL, NULL, NULL, 7, 0, 0);
 
+/* Battery: the XIAO divides VBAT (1M/510k) onto AIN7; a read-enable on P0.14 gates it.
+ * Returns 0..100, or -1 if the ADC is unavailable. The divider factor and the LiPo
+ * voltage->percent curve are nominal and may want calibrating against a measured pack. */
+static const struct adc_dt_spec vbat_adc = ADC_DT_SPEC_GET_BY_IDX(DT_PATH(zephyr_user), 0);
+static int batt_read_pct(void)
+{
+	static bool init;
+	static const struct device *g0;
+	if (!init) {
+		g0 = DEVICE_DT_GET(DT_NODELABEL(gpio0));
+		if (device_is_ready(g0)) gpio_pin_configure(g0, 14, GPIO_OUTPUT); /* P0.14: low = enable VBAT read */
+		if (adc_is_ready_dt(&vbat_adc)) adc_channel_setup_dt(&vbat_adc);
+		init = true;
+	}
+	if (!adc_is_ready_dt(&vbat_adc) || !g0) return -1;
+	gpio_pin_set(g0, 14, 0);          /* enable the divider */
+	k_msleep(3);
+	int16_t raw = 0;
+	struct adc_sequence seq = { .buffer = &raw, .buffer_size = sizeof raw };
+	adc_sequence_init_dt(&vbat_adc, &seq);
+	int rc = adc_read_dt(&vbat_adc, &seq);
+	if (rc) return -1;
+	int32_t mv = raw;
+	if (adc_raw_to_millivolts_dt(&vbat_adc, &mv)) return -1;   /* mV at the ADC pin */
+	int vbat_mv = mv * 1510 / 510;    /* undo the 1M/510k divider -> pack voltage */
+	if (vbat_mv >= 4200) return 100;
+	if (vbat_mv <= 3300) return 0;
+	return (vbat_mv - 3300) * 100 / (4200 - 3300);
+}
+
 /* Status screen: once a second, snapshot the board state and redraw the round display.
  * The framebuffer lives in display.c (static), so this thread's stack stays small. */
 static void display_thread(void)
@@ -1356,7 +1387,7 @@ static void display_thread(void)
 		st.devices = n_seen;
 		st.total_hits = total_hits;
 		st.last_epoch = last_detect_ms ? ms_to_epoch(last_detect_ms) : 0;
-		st.batt_pct = 72;   /* TODO: real SAADC read (VBAT divider on P0.31); placeholder so the gauge shows */
+		st.batt_pct = batt_read_pct();
 		st.charging = nrf_power_usbregstatus_vbusdet_get(NRF_POWER);
 		st.mode = !tgt_conn ? "SCANNING" : (tgt_act == ACT_MITM ? "MITM" : "HELD");
 		st.mode_active = tgt_conn != NULL;

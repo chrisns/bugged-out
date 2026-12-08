@@ -15,9 +15,11 @@
  * Button: D0 / P0.02 to GND (internal pull-up, active low).
  */
 #include <zephyr/dt-bindings/display/panel.h>
+#include <zephyr/dt-bindings/adc/nrf-adc.h>
 
 / {
 	chosen { zephyr,display = &lcd; };
+	zephyr,user { io-channels = <&adc 7>; };   /* battery sense, VBAT divider on AIN7 */
 	aliases { sybtn = &sybtn; sybl = &sybl; };
 
 	sybuttons { compatible = "gpio-keys";
@@ -44,5 +46,22 @@
 		width = <240>;
 		height = <240>;
 		display-inversion;
+	};
+};
+
+/* Battery sense: the XIAO divides VBAT onto P0.31 / AIN7. The divider is gated by a
+ * read-enable on P0.14 (driven low in firmware before each read). 1/6 gain + 0.6V
+ * internal ref gives a 3.6V full scale, comfortably above VBAT/divider. */
+&adc {
+	status = "okay";
+	#address-cells = <1>;
+	#size-cells = <0>;
+	vbat_chan: channel@7 {
+		reg = <7>;
+		zephyr,gain = "ADC_GAIN_1_6";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME(ADC_ACQ_TIME_MICROSECONDS, 20)>;
+		zephyr,input-positive = <NRF_SAADC_AIN7>;
+		zephyr,resolution = <12>;
 	};
 };
