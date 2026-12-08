@@ -39,13 +39,27 @@ function setConn(t, ok) { const p = $('connState'); p.textContent = t; p.classNa
     const name = `<span class="nm">${esc(p.label)}</span>${live ? ' <span class="tag-live">live</span>' : ''}<span class="form">${esc(p.form || '')}</span>`;
     const src = [p.src ? `<a href="${esc(p.src)}" target="_blank" rel="noopener">${live ? 'connector' : 'source'}</a>` : '',
       p.vendor ? `<a href="${esc(p.vendor)}" target="_blank" rel="noopener">${live ? 'vendor' : 'ref'}</a>` : ''].filter(Boolean).join(' &middot; ') || '-';
-    tr.innerHTML = `<td class="imgcell">${img}</td><td>${name}</td><td class="mono">${esc(p.service)}</td>`
-      + `<td>${esc(p.codec)}</td><td>${pill(p.detectable)}</td><td>${pill(p.audioExposed)}</td>`
-      + `<td style="max-width:300px">${esc(p.exposure)}</td><td>${src}</td>`;
+    tr.innerHTML = `<td class="imgcell">${img}</td><td data-label="Device"><span class="catname">${name}</span></td><td class="mono" data-label="Signature">${esc(p.service)}</td>`
+      + `<td data-label="Codec">${esc(p.codec)}</td><td data-label="Detectable">${pill(p.detectable)}</td><td data-label="Audio">${pill(p.audioExposed)}</td>`
+      + `<td style="max-width:300px" data-label="Notes">${esc(p.exposure)}</td><td data-label="Source">${src}</td>`;
     b.appendChild(tr);
   };
-  for (const p of PROFILES) row(p, true);
-  for (const p of CATALOGUE_EXTRA) row(p, false);
+  const setStat = (id, v) => { const e = $(id); if (e) e.textContent = v; };
+  // Build from the real catalogue (dist/catalogue.json, generated from
+  // signatures.json). Fall back to the in-code lists when served without a build.
+  fetch('./catalogue.json').then(r => { if (!r.ok) throw new Error('no catalogue.json'); return r.json(); })
+    .then(cat => {
+      b.innerHTML = '';
+      for (const d of cat.devices) row(d, d.live);
+      setStat('stat-catalogued', cat.counts.catalogued);
+      setStat('stat-live', cat.counts.live);
+    })
+    .catch(() => {   // dev / un-built: the hand-curated subset
+      for (const p of PROFILES) row(p, true);
+      for (const p of CATALOGUE_EXTRA) row(p, false);
+      setStat('stat-catalogued', PROFILES.length + CATALOGUE_EXTRA.length);
+      setStat('stat-live', PROFILES.length);
+    });
 })();
 
 if (!navigator.bluetooth) log('Web Bluetooth unavailable. Use desktop Chrome or Edge over https, localhost or file.', 't-bad');

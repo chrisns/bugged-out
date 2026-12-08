@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>bugged out — AI recording pendant BLE exposure PoC</title>
+<title>bugged out: AI recording pendant BLE exposure PoC</title>
 <meta name="description" content="A browser tool that detects AI recording wearables over Bluetooth and, where they are unencrypted, reads them.">
 <!-- CNS design system, vendored into ./assets/design at build time from @chrisns/design -->
 <link rel="stylesheet" href="./assets/design/colors_and_type.css">
@@ -11,7 +11,9 @@
 <link rel="stylesheet" href="./assets/app.css">
 <style>
   .dev-list { display:flex; flex-direction:column; gap:10px; }
-  .dev { border:1px solid var(--rule,#ddd); border-radius:10px; padding:12px 14px; }
+  .dev { border:1px solid var(--rule,#ddd); border-radius:10px; padding:12px 14px; transition:border-color .2s, box-shadow .2s, background .2s, opacity .2s, filter .2s; }
+  .dev.held { border-color:#b00020; border-width:2px; box-shadow:0 0 0 3px #b0002022; background:#b0002008; }
+  .dev.unavailable { opacity:.55; filter:grayscale(.5); pointer-events:none; }
   .dev-top { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
   .dev-name { font-weight:700; font-size:1.05rem; }
   .dev-addr { font-family:ui-monospace,Menlo,monospace; font-size:.8rem; opacity:.7; }
@@ -47,8 +49,8 @@
       </div>
     </div>
     <div class="hero-stats">
-      <div class="stat"><span class="stat-num">15</span><span class="stat-cap">recorders catalogued</span></div>
-      <div class="stat"><span class="stat-num">6</span><span class="stat-cap">live in this tool</span></div>
+      <div class="stat"><span class="stat-num" id="stat-catalogued">15</span><span class="stat-cap">recorders catalogued</span></div>
+      <div class="stat"><span class="stat-num" id="stat-live">6</span><span class="stat-cap">live in this tool</span></div>
       <div class="stat"><span class="stat-num">0</span><span class="stat-cap">PIN prompts</span></div>
       <div class="stat"><span class="stat-num">ALL</span><span class="stat-cap">detectable</span></div>
     </div>
@@ -75,7 +77,6 @@
       <button id="sy-btnDisconnect" class="btn" disabled>Disconnect</button>
       <span id="sy-connState" class="pill bad">not connected</span>
       <span id="sy-mode" class="pill good">scanning</span>
-      <button id="sy-btnRelease" class="btn danger" disabled>Release target</button>
     </div>
     <div class="hint">Pick <b>bugged-sentry</b> in the browser dialog. Desktop Chrome/Edge, or Chrome on Android. Needs a flashed bugged-out-sentry board in range.</div>
   </div>
@@ -84,10 +85,23 @@
       <div class="stat"><div class="stat-num" id="sy-count">0</div><div class="stat-cap">recorders in range</div></div>
       <div class="stat"><div class="stat-num" id="sy-nearest">—</div><div class="stat-cap">nearest, dBm</div></div>
     </div>
-    <div id="sy-empty" class="hint" style="margin-top:12px">No detections yet. Connect the board and walk around; recorders appear here as it hears them. In-scope devices get Buzz, Take over and MITM controls.</div>
+    <div id="sy-empty" class="hint" style="margin-top:12px">No detections yet. Connect the board and walk around; recorders appear here as it hears them. In-scope devices get live control buttons.</div>
     <div class="dev-list" id="sy-devs" style="margin-top:12px"></div>
   </div>
-  <div class="dash span"><div class="dash-head"><span class="eyebrow on-paper">Board log</span></div><pre id="sy-console" style="max-height:200px;overflow:auto"></pre></div>
+  <div class="dash span">
+    <div class="dash-head"><span class="eyebrow on-paper">How it works</span></div>
+    <div class="hint" style="margin-top:8px;line-height:1.55">
+      Everything here is a write to an <strong>unencrypted, unpaired</strong> characteristic, and the board holds <strong>one device at a time</strong>, so it only works while the target is free of its own phone.
+      <ul style="margin:8px 0 0 18px">
+        <li><strong>Take over</strong> an in-scope device to hold it off-air from its own app. The card lights up (<strong>YOU HAVE CONTROL</strong>) and a control panel appears on it; every other device dims out until you <em>Release</em>.</li>
+        <li>While you hold it (Omi family), the panel <strong>reads back the device's live levels</strong> (battery, codec, mic gain, LED, mute, name) and offers only what that firmware exposes: <em>Buzz it</em> (latching haptic), <em>mute/unmute</em> (via the mute characteristic, or by zeroing mic gain on older builds), <em>turn the recording light off/on</em> (it keeps recording), nudge the <em>mic gain</em>, set its clock to now or <em>wreck it to 1970</em>, and <em>rename</em> it where supported. These act over the live link and keep it held.</li>
+        <li><strong>MITM</strong> instead clones the device and relays its stream to the victim's app. Take over and MITM prompt first.</li>
+        <li><strong>Firmware flash (OTA/DFU)</strong>: shown per device as a verdict, not an action here. The ceiling is signing: Omi's OTA is open-transport but RSA-2048 signed (no unsigned push); some open devices (e.g. Fieldy) expose unauthenticated SMP, and Brilliant glasses take arbitrary Lua over BLE. See <a href="https://github.com/chrisns/bugged-out/blob/main/takeover-poc/FEATURE-MATRIX.md">the feature matrix</a>.</li>
+      </ul>
+      The board's own clock is set from this browser on connect, so the detection log above is wall-clock timestamped.
+    </div>
+  </div>
+  <div class="dash span"><div class="dash-head" style="display:flex;justify-content:space-between;align-items:center"><span class="eyebrow on-paper">Board log</span><button id="sy-btnClearLog" class="btn" style="padding:6px 12px;font-size:12px">Clear</button></div><pre id="sy-console" class="sy-log" style="max-height:280px;overflow:auto"></pre></div>
 
   <section class="section-header"><div class="sh-row"><h2 class="sh-title">Or read one <em>directly</em>, from this browser</h2></div></section>
   <p class="section-lede">No board needed for the open devices: the browser itself holds the one connection and reads the pendant while its owner's phone is away.</p>
@@ -242,7 +256,7 @@
   </div>
 
   <section class="section-header"><div class="sh-row"><h2 class="sh-title">The <em>catalogue</em></h2></div></section>
-  <p class="section-lede">Every recorder here announces itself over Bluetooth, so all of them are detectable, Limitless included. The six marked <span class="tag-live">live</span> are wired into this tool; the rest are catalogued so you can recognise them. "Audio" is whether the stream can actually be pulled: yes where shown, no for the one encrypted device, likely or unknown where nobody has put it on the air yet.</p>
+  <p class="section-lede">The full catalogue, generated from the detection signatures the board itself uses, so these numbers are real. Every device here announces itself over Bluetooth, so all of them are detectable. The ones tagged <span class="tag-live">live</span> are wired into this tool and can be read directly from the browser; the rest are catalogued so you can recognise them. "Audio" is whether the stream can actually be pulled: yes for an open device, no for a bonded or encrypted one, unknown where nobody has put it on the air yet.</p>
   <div class="dash span" style="overflow-x:auto">
     <table class="cat">
       <thead><tr><th></th><th>Device</th><th>Signature</th><th>Codec</th><th>Detectable</th><th>Audio</th><th>Notes</th><th>Source</th></tr></thead>

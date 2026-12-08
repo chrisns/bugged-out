@@ -1,5 +1,5 @@
 /* GENERATED from sentry/signatures.json by gen_signatures.py. Do not edit. */
-/* 95 signature rows from 75 catalogued devices. */
+/* 109 signature rows from 87 catalogued devices. */
 static const struct signature SIGS[] = {
 	{ "Omi", SIG_UUID128, BT_UUID_128_ENCODE(0x19b10000,0xe8f2,0x537e,0x4f6c,0xd104768a1214), 0, 0, NULL, SC_IN },
 	{ "Omi", SIG_NAME_PREFIX, {0}, 0, 0, "omi", SC_IN },
@@ -96,5 +96,19 @@ static const struct signature SIGS[] = {
 	{ "HM-10 / DX-BT24 / JDY-16 / JDY-08 class BLE serial module", SIG_NAME_PREFIX, {0}, 0, 0, "BT24", SC_IN },
 	{ "HM-10 / DX-BT24 / JDY-16 / JDY-08 class BLE serial module", SIG_NAME_PREFIX, {0}, 0, 0, "HMSoft", SC_IN },
 	{ "HM-10 / DX-BT24 / JDY-16 / JDY-08 class BLE serial module", SIG_NAME_PREFIX, {0}, 0, 0, "JDY-", SC_IN },
+	{ "Voice Wearable Pendant (Mayankpratapsingh022, offline-inference)", SIG_UUID128, BT_UUID_128_ENCODE(0x9d2d0001,0x596f,0x4b6d,0xa090,0x6f1d2d9a0000), 0, 0, NULL, SC_OUT },
+	{ "Voice Wearable Pendant (Mayankpratapsingh022, offline-inference)", SIG_NAME_PREFIX, {0}, 0, 0, "Pendant", SC_OUT },
+	{ "OpenPendant (adirsingh96/open-pendant)", SIG_UUID128, BT_UUID_128_ENCODE(0x70301101,0x4a1b,0x4c8d,0x9e0f,0xa1b2c3d4e5f6), 0, 0, NULL, SC_IN },
+	{ "OpenPendant (adirsingh96/open-pendant)", SIG_NAME_PREFIX, {0}, 0, 0, "OpenPendant", SC_IN },
+	{ "AURA pendant (Avinash1286/pendent, A04)", SIG_UUID128, BT_UUID_128_ENCODE(0x7f520000,0x1b15,0x4f0d,0x8fe5,0x3f942170a004), 0, 0, NULL, SC_OUT },
+	{ "AURA pendant (Avinash1286/pendent, A04)", SIG_NAME_PREFIX, {0}, 0, 0, "AURA-A04-DK", SC_OUT },
+	{ "AURA pendant (Avinash1286/pendent, A04)", SIG_NAME_PREFIX, {0}, 0, 0, "AURA A04 DK", SC_OUT },
+	{ "Superteem Pin (TeamVP/Voice-OS)", SIG_UUID128, BT_UUID_128_ENCODE(0x5354564f,0x1000,0x4e00,0x8000,0x535456000001), 0, 0, NULL, SC_OUT },
+	{ "Superteem Pin (TeamVP/Voice-OS)", SIG_NAME_PREFIX, {0}, 0, 0, "Superteem Pin", SC_OUT },
+	{ "ClaspNode / HarnessNode / VoiceBridge (g150446/voice-clasp-node)", SIG_NAME_PREFIX, {0}, 0, 0, "ClaspNode", SC_IN },
+	{ "ClaspNode / HarnessNode / VoiceBridge (g150446/voice-clasp-node)", SIG_NAME_PREFIX, {0}, 0, 0, "HarnessNode", SC_IN },
+	{ "ClaspNode / HarnessNode / VoiceBridge (g150446/voice-clasp-node)", SIG_NAME_PREFIX, {0}, 0, 0, "VoiceBridge", SC_IN },
+	{ "BubblePal / CocoMate (Haivivi AI companion toy)", SIG_NAME_PREFIX, {0}, 0, 0, "bubblepal", SC_NOTBLE },
+	{ "BubblePal / CocoMate (Haivivi AI companion toy)", SIG_NAME_PREFIX, {0}, 0, 0, "cocomate", SC_NOTBLE },
 };
 #define N_SIGS ((int)(sizeof(SIGS) / sizeof(SIGS[0])))
