@@ -28,6 +28,8 @@
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/drivers/uart.h>
 #include <stdlib.h>
+#include <hal/nrf_power.h>
+#include "display.h"
 #include <zephyr/sys/reboot.h>
 #include <zephyr/sys/byteorder.h>
 #include <zephyr/bluetooth/bluetooth.h>
@@ -98,6 +100,7 @@ struct seen_dev {
 static struct seen_dev seen[MAX_SEEN];
 static int n_seen;
 static uint32_t total_hits;
+static uint32_t last_detect_ms;   /* uptime of the most recent detection, for the status screen */
 
 /* Wall clock. The board has no RTC, only a monotonic uptime (k_uptime_get, ms
  * since boot). The browser writes the current UTC epoch on connect (cmd 0x06);
@@ -181,6 +184,7 @@ static bool adv_parse(struct bt_data *data, void *user_data)
 static void record_hit(const bt_addr_le_t *addr, int8_t rssi, struct scan_ctx *c)
 {
 	total_hits++;
+	last_detect_ms = k_uptime_get();
 	struct seen_dev *d = find_seen(addr);
 	bool is_new = false;
 	if (!d) {
@@ -1337,6 +1341,30 @@ static void bootloader_touch_thread(void)
 	}
 }
 K_THREAD_DEFINE(btldr_tid, 768, bootloader_touch_thread, NULL, NULL, NULL, 7, 0, 0);
+
+/* Status screen: once a second, snapshot the board state and redraw the round display.
+ * The framebuffer lives in display.c (static), so this thread's stack stays small. */
+static void display_thread(void)
+{
+	k_msleep(1200);   /* let the panel driver and USB console settle */
+	if (display_init() != 0) { LOG_WRN("display disabled (no panel)"); return; }
+	struct disp_state st;
+	while (1) {
+		st.epoch = now_epoch();
+		st.clock_set = clock_set;
+		st.uptime_s = (uint32_t)(k_uptime_get() / 1000);
+		st.devices = n_seen;
+		st.total_hits = total_hits;
+		st.last_epoch = last_detect_ms ? ms_to_epoch(last_detect_ms) : 0;
+		st.batt_pct = 72;   /* TODO: real SAADC read (VBAT divider on P0.31); placeholder so the gauge shows */
+		st.charging = nrf_power_usbregstatus_vbusdet_get(NRF_POWER);
+		st.mode = !tgt_conn ? "SCANNING" : (tgt_act == ACT_MITM ? "MITM" : "HELD");
+		st.mode_active = tgt_conn != NULL;
+		display_show(&st);
+		k_msleep(1000);
+	}
+}
+K_THREAD_DEFINE(disp_tid, 2560, display_thread, NULL, NULL, NULL, 6, 0, 0);
 
 int main(void)
 {

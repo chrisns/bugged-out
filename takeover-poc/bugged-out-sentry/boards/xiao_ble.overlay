@@ -1,9 +1,48 @@
-/* Our XIAO has no SoftDevice (ButteRFly flashing wiped 0x1000-0x27000), so the
- * Adafruit bootloader launches the app directly at 0x1000 (MBR_SIZE), not 0x27000.
- * Relink the Zephyr image to 0x1000 (no-SoftDevice layout), reclaiming the old
- * SoftDevice region for code. */
-/delete-node/ &sd_partition;
+/* bugged-out-sentry on a XIAO nRF52840 WITH a 1.28" round GC9A01 display.
+ *
+ * Flash layout: this board keeps its factory Adafruit UF2 bootloader (0.6.1) and
+ * S140 SoftDevice, so the app links at the STOCK 0x27000 and the bootloader launches
+ * it there (S140 sits inert in flash; our BLE stack is the SoftDevice Controller
+ * library linked into the app, not the S140 blob). We therefore do NOT relink to
+ * 0x1000 here (that layout is only for a ButteRFly-wiped board with no SoftDevice;
+ * flashing it onto this board would hang at boot). Build with -S cdc-acm-console.
+ *
+ * Display wiring (screen silkscreen label -> XIAO pin), proven on the hardware:
+ *   SDA -> D10 / P1.15 (SPI MOSI)      SCL -> D8 / P1.13 (SPI SCK)
+ *   CS  -> D3  / P0.29                 DC  -> D2 / P0.28
+ *   RES -> D1  / P0.03 (active low)    BLK -> D6 / P1.11 (backlight, high = on)
+ *   VIN -> 3V3                         GND -> GND
+ * Button: D0 / P0.02 to GND (internal pull-up, active low).
+ */
+#include <zephyr/dt-bindings/display/panel.h>
 
-&code_partition {
-    reg = <0x00001000 0x000eb000>;
+/ {
+	chosen { zephyr,display = &lcd; };
+	aliases { sybtn = &sybtn; sybl = &sybl; };
+
+	sybuttons { compatible = "gpio-keys";
+		sybtn: sybtn { gpios = <&gpio0 2 (GPIO_PULL_UP | GPIO_ACTIVE_LOW)>; label = "D0 button"; };
+	};
+	syleds { compatible = "gpio-leds";
+		sybl: sybl { gpios = <&gpio1 11 GPIO_ACTIVE_HIGH>; label = "LCD backlight"; };
+	};
+};
+
+/* D6 is uart0 TX; free it for the backlight. Console runs over USB CDC. */
+&uart0 { status = "disabled"; };
+
+&spi2 {
+	status = "okay";
+	cs-gpios = <&gpio0 29 GPIO_ACTIVE_LOW>;
+	lcd: gc9a01@0 {
+		compatible = "galaxycore,gc9x01x";
+		reg = <0>;
+		spi-max-frequency = <8000000>;
+		cmd-data-gpios = <&gpio0 28 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&gpio0 3 GPIO_ACTIVE_LOW>;
+		pixel-format = <PANEL_PIXEL_FORMAT_RGB_565>;
+		width = <240>;
+		height = <240>;
+		display-inversion;
+	};
 };
