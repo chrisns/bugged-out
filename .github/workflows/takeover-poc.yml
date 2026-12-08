@@ -34,7 +34,7 @@ jobs:
           git config --global url."https://github.com/".insteadOf "git@github.com:"
           git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
 
-      - name: Fetch firmware submodule (recursive: whad-lib, nanopb)
+      - name: "Fetch firmware submodule (recursive: whad-lib, nanopb)"
         run: git submodule update --init --recursive takeover-poc/fw
 
       - name: Apply the 2M attack-mod patch
