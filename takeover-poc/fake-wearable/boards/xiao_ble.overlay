@@ -1,0 +1,9 @@
+/* Our XIAO has no SoftDevice (ButteRFly flashing wiped 0x1000-0x27000), so the
+ * Adafruit bootloader launches the app directly at 0x1000 (MBR_SIZE), not 0x27000.
+ * Relink the Zephyr image to 0x1000 (no-SoftDevice layout), reclaiming the old
+ * SoftDevice region for code. */
+/delete-node/ &sd_partition;
+
+&code_partition {
+    reg = <0x00001000 0x000eb000>;
+};

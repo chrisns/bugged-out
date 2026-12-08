@@ -1,6 +1,6 @@
 # bugged out
 
-A browser proof of concept showing that a cluster of AI recording pendants ship a Bluetooth Low Energy link with no required pairing, bonding or encryption. Any peer in radio range can read a device's metadata and pull its live microphone feed in the clear. One device in the set, Limitless, bonds and encrypts; this tool cannot touch it, which is the point of the comparison.
+A browser proof of concept showing that a cluster of AI recording pendants ship a Bluetooth Low Energy link with no required pairing, bonding or encryption. Any peer in radio range can read a device's metadata and pull its live microphone feed in the clear. Some of the set are built the secure way: Limitless bonds and encrypts the link, and Plaud wraps it in an application-layer handshake, so neither can be read this way. That is the point of the comparison: the fix exists and is shipped; the cheap tier simply skips it.
 
 It runs entirely in the browser over [Web Bluetooth](https://developer.mozilla.org/en-US/docs/Web/API/Web_Bluetooth_API). Nothing is sent to a server.
 
@@ -29,7 +29,21 @@ For an Omi specifically, where the full protocol is documented:
 
 Bee's one documented, reversible control (its `0xC006` mute command) is included because it is present in the reverse-engineered connector. I have not fabricated destructive opcodes for any device I could not verify from firmware.
 
+## From reading to a full man-in-the-middle
+
+The browser tool reads a device while its owner's phone is away. The next step is to sit in the middle of the link while the owner is still using it, and that runs on hardware: see [`takeover-poc/`](takeover-poc/). A single Seeed XIAO nRF52840 (about £10) occupies the real device, mirrors its entire GATT database, clones its advertised name and MAC, and impersonates it to the phone, then relays and rewrites traffic in both directions.
+
+Everything there is proven against an Omi I own:
+
+- a client connected to the clone, not the device, read the real codec identifier the implant had cached, and received 20 seconds of live microphone audio that decoded to valid Opus, with no vendor app involved;
+- a write sent to the clone was forwarded to the real device, which honoured it (confirmed by the implant re-reading the real device);
+- the clone carried the device's own MAC, so the client could not tell it from the real thing.
+
+The same firmware is device-agnostic: it occupies whatever unencrypted wearable is nearest, so it is not an Omi tool. Against a device that encrypts its GATT or demands bonding it hits a wall, which is the point.
+
 ## The devices
+
+The verdicts here are the browser tool's view, taken from the Omi app's own connector code. A fuller, source-by-source assessment of each device, including which ones encrypt or bond and so cannot be touched, and which remain genuinely unverified, is in [`takeover-poc/docs-evidence/cross-device-ble-evidence.md`](takeover-poc/docs-evidence/cross-device-ble-evidence.md). In short: Omi is confirmed open from its firmware; Plaud and Limitless are genuine encrypted or bonded ceilings; Fieldy and Bee publish nothing at the protocol level and so stay unproven without a physical scan.
 
 | Device | Service UUID | Codec | Bonds? |
 |---|---|---|---|

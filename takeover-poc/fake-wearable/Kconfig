@@ -1,0 +1,6 @@
+# App symbol: flip the fake wearable's GATT from open to encrypted/bonded.
+config FAKE_ENCRYPTED
+	bool "Require LE Secure Connections for the fake wearable GATT"
+	default n
+
+source "Kconfig.zephyr"
