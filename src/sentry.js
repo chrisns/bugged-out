@@ -15,6 +15,8 @@ let targetMode = "scan";          // scan | held | mitm | buzz (from the status 
 
 // Bare MAC from an address string (drops the " (random)"/" (public)" suffix), upper-cased.
 function macOf(s){ const m = (s||"").match(/([0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5})/); return m ? m[1].toUpperCase() : null; }
+// Display name of the device the board currently holds.
+function heldName(){ if(!targetMac) return ""; for(const d of devs.values()) if(macOf(d.addr)===targetMac) return d.dev; return targetMac; }
 
 function log(m){ const c=$("sy-console"); if(!c) return; c.textContent += m+"\n"; c.scrollTop=c.scrollHeight; }
 
@@ -43,7 +45,12 @@ function setBoardClock(){
 }
 
 function render(){
-  const list = [...devs.values()].sort((a,b)=> b.rssi - a.rssi);
+  // The held device floats to the top (the one live card); the rest sort by signal.
+  const list = [...devs.values()].sort((a,b)=>{
+    const ah = targetMac && macOf(a.addr)===targetMac ? 1 : 0;
+    const bh = targetMac && macOf(b.addr)===targetMac ? 1 : 0;
+    return (bh - ah) || (b.rssi - a.rssi);
+  });
   $("sy-count").textContent = list.length;
   $("sy-nearest").textContent = list.length ? list[0].rssi : "—";
   $("sy-empty").style.display = list.length ? "none" : "";
@@ -53,15 +60,16 @@ function render(){
     const w = warmth(d.rssi);
     const inScope = !!(d.scope && d.scope.startsWith("in-scope"));
     const caps = capsFor(d.dev, d.scope);
-    const isTarget = targetMac && macOf(d.addr) === targetMac;      // this device is the one held
+    const isTarget = targetMac && macOf(d.addr) === targetMac;      // this is the device we hold
     const otherHeld = targetMac && !isTarget;                       // a different device is held
-    const modeName = targetMode === "mitm" ? "MITM ACTIVE" : targetMode === "buzz" ? "BUZZING" : "TAKEN OVER";
+    const isMitm = isTarget && targetMode === "mitm";
+    const badge = isMitm ? "MITM — RELAYING" : "YOU HAVE CONTROL";
     const div = document.createElement("div");
-    div.className = "dev" + (isTarget ? " held" : "");
+    div.className = "dev" + (isTarget ? " held" : "") + (otherHeld ? " unavailable" : "");
     div.innerHTML = `
       <div class="dev-top">
         <span class="dev-name">${esc(d.dev)}</span>
-        ${isTarget ? `<span class="pill bad" style="background:#b00020;color:#fff">${modeName}</span>` : ""}
+        ${isTarget ? `<span class="pill bad" style="background:#b00020;color:#fff">${badge}</span>` : ""}
         <span class="pill ${inScope?'bad':'unk'}">${esc(d.scope||"")}</span>
         <span class="dev-addr">${esc(d.addr)}${d.name?(" · '"+esc(d.name)+"'"):""}</span>
       </div>
@@ -72,33 +80,37 @@ function render(){
       <div class="dev-caps" style="margin-top:6px;font-size:12px;opacity:.85;line-height:1.5">
         <strong>Achievable:</strong> ${esc(caps.summary)}${caps.firmware?('<br><strong>Firmware flash:</strong> '+esc(caps.firmware)):''}
       </div>`;
-    if (inScope) {
-      const epochLE = () => { const e = Math.floor(Date.now()/1000);
-        return [e & 0xff, (e>>8) & 0xff, (e>>16) & 0xff, (e>>24) & 0xff]; };
-      const actions = document.createElement("div");
-      actions.className = "dev-actions"; actions.style.cssText = "margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px";
-      const grp = (text) => { const s=document.createElement("span"); s.textContent=text; s.style.cssText="font-size:12px;opacity:.65;margin-left:6px"; actions.appendChild(s); };
-      const mkBtn = (cls, text, onclick) => { const b=document.createElement("button"); b.className=cls; b.textContent=text; b.onclick=onclick; actions.appendChild(b); return b; };
-      if (isTarget) {
-        // This device is held/MITM'd: the only action is to let it go.
-        mkBtn("btn danger", targetMode === "mitm" ? "Stop MITM / Release" : "Release", () => release());
-      } else if (otherHeld) {
-        // The board holds one device at a time; disable actions on the rest.
-        grp("busy with another target — release it first");
+    const epochLE = () => { const e = Math.floor(Date.now()/1000);
+      return [e & 0xff, (e>>8) & 0xff, (e>>16) & 0xff, (e>>24) & 0xff]; };
+    const actions = document.createElement("div");
+    actions.className = "dev-actions"; actions.style.cssText = "margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;gap:6px";
+    const note = (text) => { const s=document.createElement("span"); s.textContent=text; s.style.cssText="font-size:12px;opacity:.7"; actions.appendChild(s); };
+    const mkBtn = (cls, text, onclick) => { const b=document.createElement("button"); b.className=cls; b.textContent=text; b.onclick=onclick; actions.appendChild(b); return b; };
+    if (otherHeld) {
+      // One device at a time: everything else is unavailable until you release.
+      note("unavailable — the board is holding " + heldName());
+    } else if (isTarget) {
+      // You hold this device: the control panel acts over the live link, staying held.
+      if (isMitm) {
+        note("cloned and relaying this device to its victim app.");
       } else {
         if (isOmiFamily(d.dev)) {
-          grp("control writes:");
-          mkBtn("btn", "Flash LED", () => sendCtrl(d.addr, 0x11, [0x00], "Flash LED (ledDim)"));
-          mkBtn("btn", "Mute mic", () => sendCtrl(d.addr, 0x15, [0x01], "Mute mic"));
-          mkBtn("btn", "Set clock", () => sendCtrl(d.addr, 0x31, epochLE(), "Set target clock"));
-          mkBtn("btn", "Power off", () => sendCtrl(d.addr, 0x16, [0x01], "Power off"));
+          mkBtn("btn", "Buzz it", () => sendTarget(d.addr, 0x01, "Buzz"));
+          mkBtn("btn", "Flash its LED", () => sendCtrl(d.addr, 0x11, [0x00], "Flash LED"));
+          mkBtn("btn", "Mute its mic", () => sendCtrl(d.addr, 0x15, [0x01], "Mute mic"));
+          mkBtn("btn", "Set its clock", () => sendCtrl(d.addr, 0x31, epochLE(), "Set its clock"));
+          mkBtn("btn", "Power it off", () => sendCtrl(d.addr, 0x16, [0x01], "Power off"));
+        } else {
+          note("held off-air. Control writes need this model's characteristics mapped.");
         }
-        grp("occupy:");
-        mkBtn("btn danger", "Take over", () => sendTarget(d.addr, 0x03, "Take over (hold off-air)"));
-        mkBtn("btn danger", "MITM", () => sendTarget(d.addr, 0x05, "Full man-in-the-middle (mirror + clone)"));
       }
-      div.appendChild(actions);
+      mkBtn("btn danger", "Release", () => release());
+    } else if (inScope) {
+      // Idle, reachable: the two ways to grab it.
+      mkBtn("btn danger", "Take over", () => sendTarget(d.addr, 0x03, "Take over (hold off-air)"));
+      mkBtn("btn danger", "MITM", () => sendTarget(d.addr, 0x05, "Full man-in-the-middle (mirror + clone)"));
     }
+    if (actions.childNodes.length) div.appendChild(actions);
     el.appendChild(div);
   }
 }
@@ -168,14 +180,20 @@ function release(){
 function onStatus(ev){
   let r; try { r = JSON.parse(new TextDecoder().decode(ev.target.value)); } catch(e){ return; }
   const held = r.mode && r.mode !== "scan";
+  const was = targetMac;
   targetMode = r.mode || "scan";
   targetMac = held ? macOf(r.target) : null;
-  $("sy-mode").textContent = held ? (r.mode+": "+r.target) : "scanning";
+  render();   // status drives the card states (held card + dimmed others)
+  const nm = heldName();
+  $("sy-mode").textContent = held ? ((r.mode === "mitm" ? "MITM on " : "holding ") + (nm || r.target)) : "scanning";
   $("sy-mode").className = held ? "pill bad" : "pill good";
-  $("sy-btnRelease").disabled = !held;
+  if (!held && was) log("target released — if it reconnected to its own phone, we lost it");
   const clk = r.clock ? (", board clock "+tstr(r.clock)) : ", board clock unset";
-  log("status: "+r.mode+(held?(" "+r.target):"")+clk);
-  render();   // reflect the held device in the list (highlight + Release)
+  log("status: "+r.mode+(held?(" "+(nm||r.target)):"")+clk);
+  if (held && targetMac !== was) {   // just became held: bring the live card into view
+    const h = document.querySelector("#sy-devs .dev.held");
+    if (h && h.scrollIntoView) h.scrollIntoView({ behavior:"smooth", block:"center" });
+  }
 }
 
 async function connect(){
@@ -203,7 +221,7 @@ async function connect(){
 function onDisc(){
   $("sy-connState").textContent="not connected"; $("sy-connState").className="pill bad";
   $("sy-btnConnect").disabled=false; $("sy-btnDisconnect").disabled=true; cmdChar=null;
-  $("sy-mode").textContent="scanning"; $("sy-mode").className="pill good"; $("sy-btnRelease").disabled=true;
+  $("sy-mode").textContent="scanning"; $("sy-mode").className="pill good";
   targetMac=null; targetMode="scan"; render();
   log("sentry disconnected");
 }
@@ -211,6 +229,5 @@ function onDisc(){
 if ($("sy-btnConnect")) {
   $("sy-btnConnect").onclick = connect;
   $("sy-btnDisconnect").onclick = ()=>{ if(server&&server.connected) server.disconnect(); };
-  $("sy-btnRelease").onclick = release;
   if(!navigator.bluetooth){ $("sy-btnConnect").disabled=true; log("Web Bluetooth not available in this browser. Use desktop Chrome/Edge or Chrome on Android."); }
 }

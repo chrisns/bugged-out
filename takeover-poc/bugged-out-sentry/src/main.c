@@ -259,14 +259,23 @@ static void cmd_release(void);
 static struct bt_uuid_128 ctrl_char_uuid;
 static uint8_t ctrl_val[8];
 static uint8_t ctrl_len;
+/* When true, a write runs over the CURRENTLY HELD link and does NOT release after;
+ * this is how buzz / control writes work once you have taken a device over. */
+static bool hold_write;
+static void held_write_do(enum tgt_action which);
+static bool holding_same(const bt_addr_le_t *t)
+{
+	return tgt_conn && tgt_act == ACT_HOLD && t->type == tgt_addr.type &&
+	       !memcmp(t->a.val, tgt_addr.a.val, 6);
+}
 
 static void dispatch_cmd(const uint8_t *p, uint16_t len)
 {
 	if (len < 1) return;
-	if (p[0] == 0x01 && len >= 8) {            /* buzz: occupy, one haptic pulse, release */
+	if (p[0] == 0x01 && len >= 8) {            /* buzz: over the held link, or occupy->buzz->release */
 		bt_addr_le_t t = {0}; t.type = p[1]; memcpy(t.a.val, &p[2], 6);
-		LOG_INF("command: BUZZ target");
-		cmd_target(&t, ACT_BUZZ);
+		if (holding_same(&t)) { LOG_INF("command: BUZZ held target"); held_write_do(ACT_BUZZ); }
+		else { LOG_INF("command: BUZZ target"); cmd_target(&t, ACT_BUZZ); }
 	} else if (p[0] == 0x03 && len >= 8) {     /* takeover: occupy and HOLD (off-air to others) */
 		bt_addr_le_t t = {0}; t.type = p[1]; memcpy(t.a.val, &p[2], 6);
 		LOG_INF("command: TAKEOVER (hold) target");
@@ -299,7 +308,8 @@ static void dispatch_cmd(const uint8_t *p, uint16_t len)
 		ctrl_len = MIN(vlen, (uint16_t)sizeof(ctrl_val));
 		memcpy(ctrl_val, val, ctrl_len);
 		LOG_INF("command: CONTROL-WRITE sel=0x%02x len=%u", sel, ctrl_len);
-		cmd_target(&t, ACT_CTRL);
+		if (holding_same(&t)) held_write_do(ACT_CTRL);   /* write over the held link, stay held */
+		else cmd_target(&t, ACT_CTRL);                    /* else occupy -> write -> release */
 	} else if (p[0] == 0x06 && len >= 5) {     /* set board clock: [0x06][u32 LE epoch seconds] */
 		uint32_t epoch = sys_get_le32(&p[1]);
 		clock_offset_ms = (int64_t)epoch * 1000 - k_uptime_get();
@@ -373,8 +383,8 @@ static uint8_t buzz_val = 0x02;   /* ~300ms pulse */
 static void buzz_done(struct bt_conn *conn, uint8_t err, struct bt_gatt_write_params *p)
 {
 	ARG_UNUSED(p);
-	LOG_INF("buzz write: err=%u (one pulse)", err);
-	/* release the target shortly after; one pulse only */
+	LOG_INF("buzz write: err=%u", err);
+	if (hold_write) { hold_write = false; return; }   /* wrote over a held link: stay held */
 	if (tgt_conn) bt_conn_disconnect(tgt_conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
 }
 
@@ -412,7 +422,8 @@ static uint8_t hdisc_cb(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 static void ctrl_done(struct bt_conn *conn, uint8_t err, struct bt_gatt_write_params *p)
 {
 	ARG_UNUSED(conn); ARG_UNUSED(p);
-	LOG_WRN("control write: err=%u (released)", err);
+	LOG_WRN("control write: err=%u", err);
+	if (hold_write) { hold_write = false; return; }   /* wrote over a held link: stay held */
 	if (tgt_conn) bt_conn_disconnect(tgt_conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
 }
 static void fire_ctrl(struct bt_conn *conn, uint16_t handle)
@@ -427,12 +438,27 @@ static uint8_t cdisc_cb(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 			struct bt_gatt_discover_params *params)
 {
 	ARG_UNUSED(params);
-	if (!attr) { LOG_WRN("control char not found; releasing");
-		     if (tgt_conn) bt_conn_disconnect(tgt_conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
+	if (!attr) { LOG_WRN("control char not found on this device");
+		     if (!hold_write && tgt_conn) bt_conn_disconnect(tgt_conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
+		     hold_write = false;   /* char absent: stay held if we were, just no write */
 		     return BT_GATT_ITER_STOP; }
 	const struct bt_gatt_chrc *chrc = attr->user_data;
 	fire_ctrl(conn, chrc->value_handle);
 	return BT_GATT_ITER_STOP;
+}
+
+/* Write over the ALREADY-HELD link (takeover in progress) and stay held: this is
+ * how buzz / control writes work once a device is taken over. The link is settled,
+ * so discover immediately. hold_write makes the write-done callbacks keep the link. */
+static void held_write_do(enum tgt_action which)
+{
+	if (!tgt_conn) return;
+	hold_write = true;
+	hdisc.type = BT_GATT_DISCOVER_CHARACTERISTIC;
+	hdisc.start_handle = 0x0001; hdisc.end_handle = 0xffff;
+	if (which == ACT_BUZZ) { haptic_handle = 0; hdisc.uuid = &haptic_char_uuid.uuid; hdisc.func = hdisc_cb; }
+	else { hdisc.uuid = &ctrl_char_uuid.uuid; hdisc.func = cdisc_cb; }
+	if (bt_gatt_discover(tgt_conn, &hdisc)) { LOG_WRN("held write: discover failed"); hold_write = false; }
 }
 
 /* Discovery for a one-shot write (buzz or control) must wait for the link to

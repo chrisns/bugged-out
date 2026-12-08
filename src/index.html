@@ -11,8 +11,9 @@
 <link rel="stylesheet" href="./assets/app.css">
 <style>
   .dev-list { display:flex; flex-direction:column; gap:10px; }
-  .dev { border:1px solid var(--rule,#ddd); border-radius:10px; padding:12px 14px; transition:border-color .2s, box-shadow .2s, background .2s; }
+  .dev { border:1px solid var(--rule,#ddd); border-radius:10px; padding:12px 14px; transition:border-color .2s, box-shadow .2s, background .2s, opacity .2s, filter .2s; }
   .dev.held { border-color:#b00020; border-width:2px; box-shadow:0 0 0 3px #b0002022; background:#b0002008; }
+  .dev.unavailable { opacity:.4; filter:grayscale(.6); pointer-events:none; }
   .dev-top { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
   .dev-name { font-weight:700; font-size:1.05rem; }
   .dev-addr { font-family:ui-monospace,Menlo,monospace; font-size:.8rem; opacity:.7; }
@@ -76,7 +77,6 @@
       <button id="sy-btnDisconnect" class="btn" disabled>Disconnect</button>
       <span id="sy-connState" class="pill bad">not connected</span>
       <span id="sy-mode" class="pill good">scanning</span>
-      <button id="sy-btnRelease" class="btn danger" disabled>Release target</button>
     </div>
     <div class="hint">Pick <b>bugged-sentry</b> in the browser dialog. Desktop Chrome/Edge, or Chrome on Android. Needs a flashed bugged-out-sentry board in range.</div>
   </div>
@@ -89,12 +89,13 @@
     <div class="dev-list" id="sy-devs" style="margin-top:12px"></div>
   </div>
   <div class="dash span">
-    <div class="dash-head"><span class="eyebrow on-paper">What the controls do</span></div>
+    <div class="dash-head"><span class="eyebrow on-paper">How it works</span></div>
     <div class="hint" style="margin-top:8px;line-height:1.55">
-      Each in-scope device above lists what is <strong>achievable</strong> on it and shows live buttons. Everything is a write to an <strong>unencrypted, unpaired</strong> characteristic. A control write occupies the device, writes, and releases, so it <strong>only works while the device is free of its own phone</strong>.
+      Everything here is a write to an <strong>unencrypted, unpaired</strong> characteristic, and the board holds <strong>one device at a time</strong>, so it only works while the target is free of its own phone.
       <ul style="margin:8px 0 0 18px">
-        <li><strong>Control writes</strong> (Omi family): <em>Flash LED</em> (the reliable, visible one), <em>Mute mic</em>, <em>Power off</em> (where the build exposes the characteristic), and <em>Set clock</em> — writing the device RTC, which timestamps its own recordings, so an attacker controls or destroys their forensic time. (Haptic buzz is also writable; it is in the capability list, not a button.)</li>
-        <li><strong>Occupy</strong>: <em>Take over</em> holds it off-air from its own app; <em>MITM</em> clones it and relays to the victim's app. These two prompt first; the control writes fire directly. Once a device is held it is <strong>highlighted</strong> and its button becomes <em>Release</em>; the board holds one device at a time, so the others' controls disable until you release.</li>
+        <li><strong>Take over</strong> an in-scope device to hold it off-air from its own app. The card lights up (<strong>YOU HAVE CONTROL</strong>) and a control panel appears on it; every other device dims out until you <em>Release</em>.</li>
+        <li>While you hold it (Omi family): <em>Buzz it</em> (haptic), <em>Flash its LED</em>, <em>Mute its mic</em>, <em>Power it off</em> (where the build exposes the characteristic), and <em>Set its clock</em> — writing the device RTC, which timestamps its own recordings, so an attacker controls or destroys their forensic time. These act over the live link and keep it held.</li>
+        <li><strong>MITM</strong> instead clones the device and relays its stream to the victim's app. Take over and MITM prompt first.</li>
         <li><strong>Firmware flash (OTA/DFU)</strong>: shown per device as a verdict, not an action here. The ceiling is signing: Omi's OTA is open-transport but RSA-2048 signed (no unsigned push); some open devices (e.g. Fieldy) expose unauthenticated SMP, and Brilliant glasses take arbitrary Lua over BLE. See <a href="https://github.com/chrisns/bugged-out/blob/main/takeover-poc/FEATURE-MATRIX.md">the feature matrix</a>.</li>
       </ul>
       The board's own clock is set from this browser on connect, so the detection log above is wall-clock timestamped.
