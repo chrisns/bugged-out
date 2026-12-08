@@ -1405,7 +1405,7 @@ static void display_thread(void)
 		k_msleep(1000);
 	}
 }
-K_THREAD_DEFINE(disp_tid, 3072, display_thread, NULL, NULL, NULL, 6, 0, 0);
+K_THREAD_DEFINE(disp_tid, 6144, display_thread, NULL, NULL, NULL, 6, 0, 0);
 
 int main(void)
 {
@@ -1413,8 +1413,11 @@ int main(void)
 	gpio_pin_configure_dt(&led_g, GPIO_OUTPUT_INACTIVE);
 	gpio_pin_configure_dt(&led_b, GPIO_OUTPUT_INACTIVE);
 
-	/* Bring the panel up before BLE so the status screen appears immediately. */
+	/* Bring the panel up before BLE so the status screen appears immediately.
+	 * display_test() is a brief red/green/blue splash: if it shows, the panel + strip
+	 * blit work and any blank status screen is a render bug, not the display path. */
 	display_ok = (display_init() == 0);
+	if (display_ok) display_test();
 
 	int err = bt_enable(NULL);
 	if (err) { LOG_ERR("bt_enable failed (%d)", err); return 0; }

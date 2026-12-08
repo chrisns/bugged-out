@@ -23,7 +23,7 @@ LOG_MODULE_REGISTER(sydisp, LOG_LEVEL_INF);
 #define H 240
 #define CX 120
 #define CY 120
-#define STRIP_H 24   /* strip height (240/24 = 10 strips); also keeps each display_write small */
+#define STRIP_H 20   /* blit height: keeps each display_write within the SPI transfer limit */
 
 /* RGB565 from 8-bit components */
 #define RGB(r, g, b) ((uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
@@ -37,30 +37,16 @@ LOG_MODULE_REGISTER(sydisp, LOG_LEVEL_INF);
 
 static const struct device *disp;
 static const struct gpio_dt_spec bl = GPIO_DT_SPEC_GET(DT_ALIAS(sybl), gpios);
-
-/* Strip renderer: instead of a 115 KB full framebuffer (which pushed RAM to 85% and
- * risks a stack overflow when BLE gets busy), we keep one ~11 KB strip and redraw the
- * whole scene into it once per strip. px() writes only pixels that fall in the current
- * strip, so all the drawing code can keep using absolute screen coordinates. */
-static uint16_t strip[W * STRIP_H];   /* big-endian RGB565 */
-static int strip_y0;                  /* top screen-y of the strip currently being drawn */
+static uint16_t fb[W * H];   /* big-endian RGB565, ~115 KB */
 
 static inline void px(int x, int y, uint16_t c)
 {
-	int sy = y - strip_y0;
-	if ((unsigned)x < W && (unsigned)sy < STRIP_H) strip[sy * W + x] = sys_cpu_to_be16(c);
+	if ((unsigned)x < W && (unsigned)y < H) fb[y * W + x] = sys_cpu_to_be16(c);
 }
-static void clear_strip(uint16_t c)
+static void clear(uint16_t c)
 {
 	uint16_t v = sys_cpu_to_be16(c);
-	for (int i = 0; i < W * STRIP_H; i++) strip[i] = v;
-}
-static void blit_strip(void)
-{
-	int h = (strip_y0 + STRIP_H <= H) ? STRIP_H : (H - strip_y0);
-	struct display_buffer_descriptor desc = {
-		.buf_size = (size_t)W * h * sizeof(uint16_t), .width = W, .pitch = W, .height = h };
-	display_write(disp, 0, strip_y0, &desc, strip);
+	for (int i = 0; i < W * H; i++) fb[i] = v;
 }
 static void fill_rect(int x, int y, int w, int h, uint16_t c)
 {
@@ -106,14 +92,22 @@ static void batt_ring(int pct, uint16_t fg)
 	}
 }
 
+/* Push the whole framebuffer in strips (one big write overruns the SPI one-shot limit). */
+static void blit_all(void)
+{
+	for (int y = 0; y < H; y += STRIP_H) {
+		int h = (y + STRIP_H <= H) ? STRIP_H : (H - y);
+		struct display_buffer_descriptor desc = {
+			.buf_size = (size_t)W * h * sizeof(uint16_t), .width = W, .pitch = W, .height = h };
+		display_write(disp, 0, y, &desc, &fb[y * W]);
+	}
+}
+
 /* Boot self-test: solid red, green, blue. If these show, the panel + SPI + blit work. */
 void display_test(void)
 {
 	static const uint16_t cols[3] = { RGB(0xFF,0,0), RGB(0,0xFF,0), RGB(0,0,0xFF) };
-	for (int i = 0; i < 3; i++) {
-		for (strip_y0 = 0; strip_y0 < H; strip_y0 += STRIP_H) { clear_strip(cols[i]); blit_strip(); }
-		k_msleep(450);
-	}
+	for (int i = 0; i < 3; i++) { clear(cols[i]); blit_all(); k_msleep(450); }
 }
 
 int display_init(void)
@@ -127,11 +121,10 @@ int display_init(void)
 	return 0;
 }
 
-/* Draw the whole scene in absolute screen coordinates. Called once per strip; px()
- * keeps only the pixels that land in the current strip. */
-static void draw_scene(const struct disp_state *s)
+void display_show(const struct disp_state *s)
 {
 	char line[40];
+	clear(C_BLACK);
 
 	/* rim = battery gauge: green charging, red when low, else pink */
 	uint16_t ring = s->charging ? C_GREEN : (s->batt_pct >= 0 && s->batt_pct < 15 ? C_RED : C_PINK);
@@ -151,10 +144,12 @@ static void draw_scene(const struct disp_state *s)
 
 	/* devices spotted (count in pink, label dim) */
 	snprintf(line, sizeof line, "%d", s->devices);
-	int wn = text_w(line, 2), wl = text_w(" SEEN", 2);
-	int x = CX - (wn + wl) / 2;
-	draw_text(x, 120, line, 2, C_PINK);
-	draw_text(x + wn, 120, " SEEN", 2, C_DIM);
+	{
+		int wn = text_w(line, 2), wl = text_w(" SEEN", 2);
+		int x = CX - (wn + wl) / 2;
+		draw_text(x, 120, line, 2, C_PINK);
+		draw_text(x + wn, 120, " SEEN", 2, C_DIM);
+	}
 
 	/* last detection time */
 	if (s->last_epoch) {
@@ -174,13 +169,6 @@ static void draw_scene(const struct disp_state *s)
 	if (s->batt_pct >= 0) snprintf(line, sizeof line, "%d%%%s", s->batt_pct, s->charging ? " CHG" : "");
 	else strcpy(line, "-- %");
 	draw_text_center(CX, 190, line, 2, s->charging ? C_GREEN : (s->batt_pct >= 0 && s->batt_pct < 15 ? C_RED : C_PINK));
-}
 
-void display_show(const struct disp_state *s)
-{
-	for (strip_y0 = 0; strip_y0 < H; strip_y0 += STRIP_H) {
-		clear_strip(C_BLACK);
-		draw_scene(s);      /* redraw the whole scene; px() clips to this strip */
-		blit_strip();
-	}
+	blit_all();   /* strip blit: a single 115 KB write overruns the SPI one-shot limit */
 }
