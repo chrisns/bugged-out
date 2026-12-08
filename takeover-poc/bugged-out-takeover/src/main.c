@@ -35,7 +35,7 @@
 
 #include "victory_audio.h"
 
-LOG_MODULE_REGISTER(omi_attacker, LOG_LEVEL_INF);
+LOG_MODULE_REGISTER(bugged_out_takeover, LOG_LEVEL_INF);
 
 /* ---- capacity ---- (CONFIG_BT_MAX_CONN must be >= MAX_TARGETS + MAX_PHONES) */
 #define MAX_TARGETS   4     /* real pendants occupied at once */

@@ -26,7 +26,7 @@
 #include <hal/nrf_radio.h>
 #include <hal/nrf_power.h>
 
-LOG_MODULE_REGISTER(omi_jammer, LOG_LEVEL_INF);
+LOG_MODULE_REGISTER(bugged_out_jammer, LOG_LEVEL_INF);
 
 /* RGB LED (xiao_ble: led0=red, led1=green, led2=blue) */
 static const struct gpio_dt_spec led_r = GPIO_DT_SPEC_GET(DT_ALIAS(led0), gpios);

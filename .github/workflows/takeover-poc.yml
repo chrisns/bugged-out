@@ -3,8 +3,8 @@ name: takeover-poc build
 # Builds the takeover-poc deliverables and publishes them:
 #   * ButteRFly fw  -> XIAO nRF52840 RF board, upstream submodule + the 2M attack
 #                      patch (nRF5 SDK + ARM GCC) -> hex / DFU zip / drag-drop uf2
-#   * omi-attacker / omi-mitm / omi-jammer -> our own single-chip NCS/Zephyr
-#                      boards (west build -b xiao_ble) -> uf2 / hex each
+#   * bugged-out-{takeover,mitm,jammer,sentry} + fake-wearable -> our own
+#                      single-chip NCS/Zephyr boards (west build -b xiao_ble)
 #   * VictimBT       -> a relocatable, self-contained macOS .app around victim.py
 # Artifacts land on every push/PR; a push to main auto-tags (semver) and cuts a
 # GitHub Release with every artifact attached.
@@ -17,9 +17,10 @@ on:
     paths:
       - 'takeover-poc/fw'
       - 'takeover-poc/fw-2m-attack-mod.patch'
-      - 'takeover-poc/omi-attacker/**'
-      - 'takeover-poc/omi-mitm/**'
-      - 'takeover-poc/omi-jammer/**'
+      - 'takeover-poc/bugged-out-takeover/**'
+      - 'takeover-poc/bugged-out-mitm/**'
+      - 'takeover-poc/bugged-out-jammer/**'
+      - 'takeover-poc/bugged-out-sentry/**'
       - 'takeover-poc/fake-wearable/**'
       - 'takeover-poc/victim.py'
       - 'takeover-poc/victimbt_entry.py'
@@ -29,9 +30,10 @@ on:
     paths:
       - 'takeover-poc/fw'
       - 'takeover-poc/fw-2m-attack-mod.patch'
-      - 'takeover-poc/omi-attacker/**'
-      - 'takeover-poc/omi-mitm/**'
-      - 'takeover-poc/omi-jammer/**'
+      - 'takeover-poc/bugged-out-takeover/**'
+      - 'takeover-poc/bugged-out-mitm/**'
+      - 'takeover-poc/bugged-out-jammer/**'
+      - 'takeover-poc/bugged-out-sentry/**'
       - 'takeover-poc/fake-wearable/**'
       - 'takeover-poc/victim.py'
       - 'takeover-poc/victimbt_entry.py'
@@ -175,12 +177,13 @@ jobs:
             cp "$GITHUB_WORKSPACE/build-$out/zephyr/zephyr.hex" "$GITHUB_WORKSPACE/zephyr-dist/$out.hex"
             echo "::endgroup::"
           }
-          build_app omi-attacker omi-attacker
-          build_app omi-jammer   omi-jammer
-          # omi-mitm ships in two variants: field (real-MAC clone) and bench/verify
-          # (random-MAC clone, the default in main.c).
-          build_app omi-mitm     omi-mitm        -- -DDIAG_RANDOM_CLONE=0
-          build_app omi-mitm     omi-mitm-verify -- -DDIAG_RANDOM_CLONE=1
+          build_app bugged-out-takeover bugged-out-takeover
+          build_app bugged-out-jammer   bugged-out-jammer
+          build_app bugged-out-sentry   bugged-out-sentry
+          # bugged-out-mitm ships in two variants: field (real-MAC clone) and
+          # bench/verify (random-MAC clone, the default in main.c).
+          build_app bugged-out-mitm     bugged-out-mitm        -- -DDIAG_RANDOM_CLONE=0
+          build_app bugged-out-mitm     bugged-out-mitm-verify -- -DDIAG_RANDOM_CLONE=1
           # fake-wearable: synthetic rival peripheral, proves the attack is
           # device-agnostic (open) and that encryption walls it (encrypted).
           build_app fake-wearable fake-wearable-open
@@ -189,7 +192,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: omi-zephyr-firmware
+          name: bugged-out-zephyr-firmware
           path: zephyr-dist/*
           if-no-files-found: error
 
@@ -273,13 +276,15 @@ jobs:
           ### Artifacts
           - `butterfly-xiao.{hex,uf2}` + `butterfly-xiao-fwupgrade.zip` - ButteRFly
             RF board (XIAO nRF52840) with the 2M-PHY sniff/jam attack mod.
-          - `omi-attacker.uf2` - single-chip multi-role board: occupy the real
-            device and impersonate it to the phone.
-          - `omi-mitm.uf2` - GATT-proxy MITM, **field** build: clones the target's
-            real MAC so a victim phone auto-reconnects to the proxy.
-          - `omi-mitm-verify.uf2` - same MITM, **bench** build: random-MAC clone,
-            to sidestep a host's stale GATT cache when verifying the mirror.
-          - `omi-jammer.uf2` - raw-radio jammer board.
+          - `bugged-out-takeover.uf2` - single-chip multi-role board: occupy the
+            real device and impersonate it to the phone.
+          - `bugged-out-mitm.uf2` - GATT-proxy MITM, **field** build: clones the
+            target's real MAC so a victim phone auto-reconnects to the proxy.
+          - `bugged-out-mitm-verify.uf2` - same MITM, **bench** build: random-MAC
+            clone, to sidestep a host's stale GATT cache when verifying the mirror.
+          - `bugged-out-jammer.uf2` - raw-radio jammer board.
+          - `bugged-out-sentry.uf2` - the detector: scans for and flags the
+            vulnerable-wearable signatures this project catalogues.
           - `fake-wearable-open.uf2` - synthetic rival peripheral with
             unencrypted GATT: proves the MITM is device-agnostic.
           - `fake-wearable-encrypted.uf2` - same peripheral with bonded/encrypted
@@ -303,5 +308,5 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             artifacts/butterfly-xiao-firmware/*
-            artifacts/omi-zephyr-firmware/*
+            artifacts/bugged-out-zephyr-firmware/*
             artifacts/VictimBT-app/*

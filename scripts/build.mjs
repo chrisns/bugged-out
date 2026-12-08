@@ -21,7 +21,7 @@ rmSync(dist, { recursive: true, force: true });
 mkdirSync(join(dist, 'assets', 'design'), { recursive: true });
 
 // App sources, including the whole assets directory (app.css and img/).
-for (const f of ['index.html', 'app.js', 'lib.js']) cpSync(join(src, f), join(dist, f));
+for (const f of ['index.html', 'app.js', 'sentry.js', 'lib.js']) cpSync(join(src, f), join(dist, f));
 cpSync(join(src, 'assets'), join(dist, 'assets'), { recursive: true });
 
 // Design system. colors_and_type.css @imports tokens.css relatively, so both
