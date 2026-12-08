@@ -251,7 +251,7 @@ async def cmd_sentry(args):
             octets = [int(x, 16) for x in m.group(1).split(":")]
             le = bytes(reversed(octets))
             typ = 0 if "public" in target.lower() else 1   # wearables use random addrs
-            op = {"buzz":0x01,"takeover":0x03}.get(getattr(args,"action","buzz"),0x01)
+            op = {"buzz":0x01,"takeover":0x03,"mitm":0x05}.get(getattr(args,"action","buzz"),0x01)
             cmd = bytes([op, typ]) + le
             if getattr(args,"action","buzz")=="release":
                 cmd=bytes([0x04]); print("[victim] writing RELEASE")
@@ -305,7 +305,7 @@ def main():
     s = sub.add_parser("sentry")
     s.add_argument("--secs", type=float, default=8.0, help="collect detections for N s before buzzing")
     s.add_argument("--target", default=None, help="target MAC (default: last in-scope detection)")
-    s.add_argument("--action", default="buzz", choices=["buzz","takeover","release"])
+    s.add_argument("--action", default="buzz", choices=["buzz","takeover","mitm","release"])
     s.set_defaults(fn=cmd_sentry)
     s = sub.add_parser("capture"); s.add_argument("--secs", type=float, default=15.0)
     s.add_argument("--audio-uuid", dest="audio_uuid", default=None, help="audio notify char UUID (default = Omi 19b10001)")
