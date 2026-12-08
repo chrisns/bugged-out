@@ -90,7 +90,7 @@ app, plus the earlier radio-research firmware.
   signature table generated from [`sentry/signatures.json`](sentry/signatures.json)
   (the catalogued recording-device beacons), records each hit (address, name, RSSI,
   matched device, scope), and exposes a Sentry GATT so a phone or the
-  [Web Bluetooth page](../src/sentry.html) gets live detections and can drive a
+  [Web Bluetooth page](../src/index.html#sentry) gets live detections and can drive a
   buzz/takeover. The signature table is the research in
   [`docs-evidence/`](docs-evidence/) made executable.
 - **[`bugged-out-jammer/`](bugged-out-jammer/)** — a raw-radio broadband sweep jammer (no BLE

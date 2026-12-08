@@ -9,6 +9,19 @@
 <link rel="stylesheet" href="./assets/design/colors_and_type.css">
 <link rel="stylesheet" href="./assets/design/govbuy.css">
 <link rel="stylesheet" href="./assets/app.css">
+<style>
+  .dev-list { display:flex; flex-direction:column; gap:10px; }
+  .dev { border:1px solid var(--rule,#ddd); border-radius:10px; padding:12px 14px; }
+  .dev-top { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  .dev-name { font-weight:700; font-size:1.05rem; }
+  .dev-addr { font-family:ui-monospace,Menlo,monospace; font-size:.8rem; opacity:.7; }
+  .meter-wrap { margin-top:8px; height:14px; border-radius:7px; background:#0001; overflow:hidden; }
+  .meter-wrap > i { display:block; height:100%; transition:width .4s, background .4s; }
+  .dev-foot { display:flex; justify-content:space-between; gap:10px; margin-top:6px; font-size:.82rem; opacity:.85; }
+  .rssi-num { font-family:ui-monospace,Menlo,monospace; font-weight:700; }
+  .scope-in { color:#b00; } .scope-out { color:#777; }
+  .warmcold { font-weight:700; }
+</style>
 </head>
 <body>
 <div class="page">
@@ -18,7 +31,7 @@
       <a class="brand" href="https://github.com/chrisns/bugged-out">
         <span class="brand-cns">bugged</span><span class="brand-me">out</span><span class="brand-dot"></span>
       </a>
-      <div class="masthead-meta"><a href="./sentry.html">Am I being bugged? &rarr;</a><br><em>the recorder detector</em></div>
+      <div class="masthead-meta"><a href="#sentry">Am I being bugged? &rarr;</a><br><em>the recorder detector</em></div>
     </div>
   </header>
 
@@ -54,7 +67,30 @@
     stored-ring panels, are documented for Omi, where the protocol is known.
   </div>
 
-  <section class="section-header"><div class="sh-row"><h2 class="sh-title">Connect</h2></div></section>
+  <section class="section-header" id="sentry"><div class="sh-row"><h2 class="sh-title">The <em>sentry board</em>: am I being bugged?</h2></div></section>
+  <p class="section-lede">One Seeed XIAO nRF52840, about ten pounds, does the lot. It scans the air for the Bluetooth signatures of recording wearables, reports each one here live with a warmer/colder signal reading, and on command buzzes it, takes it over (holds it off-air from its own app), or drops a full man-in-the-middle on a device you own. It keeps advertising its own control channel on a second radio identity even while impersonating a target, so the board never goes dark on you. This page drives the board; it never touches the recorders itself.</p>
+  <div class="dash">
+    <div class="row">
+      <button id="sy-btnConnect" class="btn primary">Connect to sentry board</button>
+      <button id="sy-btnDisconnect" class="btn" disabled>Disconnect</button>
+      <span id="sy-connState" class="pill bad">not connected</span>
+      <span id="sy-mode" class="pill good">scanning</span>
+      <button id="sy-btnRelease" class="btn danger" disabled>Release target</button>
+    </div>
+    <div class="hint">Pick <b>bugged-sentry</b> in the browser dialog. Desktop Chrome/Edge, or Chrome on Android. Needs a flashed bugged-out-sentry board in range.</div>
+  </div>
+  <div class="dash span">
+    <div class="statrow">
+      <div class="stat"><div class="stat-num" id="sy-count">0</div><div class="stat-cap">recorders in range</div></div>
+      <div class="stat"><div class="stat-num" id="sy-nearest">—</div><div class="stat-cap">nearest, dBm</div></div>
+    </div>
+    <div id="sy-empty" class="hint" style="margin-top:12px">No detections yet. Connect the board and walk around; recorders appear here as it hears them. In-scope devices get Buzz, Take over and MITM controls.</div>
+    <div class="dev-list" id="sy-devs" style="margin-top:12px"></div>
+  </div>
+  <div class="dash span"><div class="dash-head"><span class="eyebrow on-paper">Board log</span></div><pre id="sy-console" style="max-height:200px;overflow:auto"></pre></div>
+
+  <section class="section-header"><div class="sh-row"><h2 class="sh-title">Or read one <em>directly</em>, from this browser</h2></div></section>
+  <p class="section-lede">No board needed for the open devices: the browser itself holds the one connection and reads the pendant while its owner's phone is away.</p>
   <div class="dash">
     <div class="row">
       <button id="btnConnect" class="btn primary">Scan and connect</button>
@@ -223,6 +259,7 @@
   </footer>
 
 </div>
+<script type="module" src="./sentry.js"></script>
 <script type="module" src="./app.js"></script>
 </body>
 </html>
