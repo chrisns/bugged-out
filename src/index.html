@@ -20,6 +20,9 @@
   .dev-actions.held-grid { display:grid !important; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; align-items:stretch; }
   .dev-actions.held-grid > button, .dev-actions.held-grid > .txt { width:100%; min-height:44px; box-sizing:border-box; }
   .dev-actions.held-grid > .sy-release { grid-column:1 / -1; }
+  .dev-actions.held-grid > .sy-rename { grid-column:1 / -1; display:flex; gap:8px; align-items:stretch; }
+  .dev-actions.held-grid > .sy-rename .txt { flex:1 1 auto; min-height:44px; box-sizing:border-box; }
+  .dev-actions.held-grid > .sy-rename button { flex:0 0 auto; }
   @media (max-width:560px){ .dev-actions.held-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
   .dev-top { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
   .dev-name { font-weight:700; font-size:1.05rem; }
@@ -65,7 +68,7 @@
       <div class="stat"><span class="stat-num" id="stat-catalogued">15</span><span class="stat-cap">recorders catalogued</span></div>
       <div class="stat"><span class="stat-num" id="stat-live">6</span><span class="stat-cap">live in this tool</span></div>
       <div class="stat"><span class="stat-num">0</span><span class="stat-cap">PIN prompts</span></div>
-      <div class="stat"><span class="stat-num">ALL</span><span class="stat-cap">detectable</span></div>
+      <div class="stat"><span class="stat-num">over 50</span><span class="stat-cap">confirmed signatures</span></div>
     </div>
   </section>
 
@@ -270,7 +273,7 @@
   </div>
 
   <section class="section-header"><div class="sh-row"><h2 class="sh-title">The <em>catalogue</em></h2></div></section>
-  <p class="section-lede">The full catalogue, generated from the detection signatures the board itself uses, so these numbers are real. Every device here announces itself over Bluetooth, so all of them are detectable. The ones tagged <span class="tag-live">live</span> are wired into this tool and can be read directly from the browser; the rest are catalogued so you can recognise them. "Audio" is whether the stream can actually be pulled: yes for an open device, no for a bonded or encrypted one, unknown where nobody has put it on the air yet.</p>
+  <p class="section-lede">The full catalogue, generated from the detection signatures the board itself uses, so these numbers are real. Every confirmed device here announces itself over Bluetooth and is detectable; the unconfirmed rows are catalogued from vendor and app evidence and flagged until a scan pins the signature down. The ones tagged <span class="tag-live">live</span> are wired into this tool and can be read directly from the browser; the rest are catalogued so you can recognise them. "Audio" is whether the stream can actually be pulled: yes for an open device, no for a bonded or encrypted one, unknown where nobody has put it on the air yet.</p>
   <div class="dash span" style="overflow-x:auto">
     <table class="cat">
       <thead><tr><th></th><th>Device</th><th>Signature</th><th>Codec</th><th>Detectable</th><th>Audio</th><th>Notes</th><th>Source</th></tr></thead>
