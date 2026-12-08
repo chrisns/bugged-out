@@ -84,8 +84,22 @@
       <div class="stat"><div class="stat-num" id="sy-count">0</div><div class="stat-cap">recorders in range</div></div>
       <div class="stat"><div class="stat-num" id="sy-nearest">—</div><div class="stat-cap">nearest, dBm</div></div>
     </div>
-    <div id="sy-empty" class="hint" style="margin-top:12px">No detections yet. Connect the board and walk around; recorders appear here as it hears them. In-scope devices get Buzz, Take over and MITM controls.</div>
+    <div id="sy-empty" class="hint" style="margin-top:12px">No detections yet. Connect the board and walk around; recorders appear here as it hears them. In-scope devices get live control buttons.</div>
     <div class="dev-list" id="sy-devs" style="margin-top:12px"></div>
+  </div>
+  <div class="dash span">
+    <div class="dash-head"><span class="eyebrow on-paper">Device control: write abuse</span></div>
+    <div class="hint" style="margin-top:8px">
+      Every control below is a write to an <strong>unencrypted, unpaired</strong> characteristic. Each one occupies the device, writes, and releases, so it only works while the device is free of its own phone. On the Omi family we have mapped:
+      <ul style="margin:8px 0 0 18px;line-height:1.5">
+        <li><strong>Buzz</strong> — fire the haptic motor.</li>
+        <li><strong>Flash LED</strong> — write the LED dim ratio (the reliable, visible one).</li>
+        <li><strong>Mute mic</strong> / <strong>Power off</strong> — where the build exposes those characteristics.</li>
+        <li><strong>Set clock</strong> — write the device RTC. It timestamps its own recordings from this, so an attacker controls (or destroys) their forensic time.</li>
+        <li><strong>Take over</strong> / <strong>MITM</strong> — hold it off-air, or clone it and relay to the victim's app. (These two prompt first.)</li>
+      </ul>
+      The board's own clock is set from this browser on connect, so the detection log above is wall-clock timestamped.
+    </div>
   </div>
   <div class="dash span"><div class="dash-head"><span class="eyebrow on-paper">Board log</span></div><pre id="sy-console" style="max-height:200px;overflow:auto"></pre></div>
 
