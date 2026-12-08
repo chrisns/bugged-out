@@ -14,14 +14,14 @@ as the protocols we have actually mapped from a primary source.
 
 | Capability | Mechanism | Devices |
 |---|---|---:|
-| Catalogued | advertisement research | 87 |
-| **Detect** (passive scan) | matched advertised signature | 48 (41 confirmed) |
-| **Occupy / take over** (force off-air from its own app) | hold the connection slot on an open device | 26 |
-| **Intercept live audio** (pull the stream) | subscribe to notify on open GATT | 17 |
+| Catalogued | advertisement research | 96 |
+| **Detect** (passive scan) | matched advertised signature | 50 (43 confirmed) |
+| **Occupy / take over** (force off-air from its own app) | hold the connection slot on an open device | 28 |
+| **Intercept live audio** (pull the stream) | subscribe to notify on open GATT | 18 |
 | **Intercept stored audio** (pull recordings) | file-sync over open GATT | 3 |
-| **Full MITM** (clone + relay, land a frame on the victim app) | clone identity, relay notifications | 17 |
+| **Full MITM** (clone + relay, land a frame on the victim app) | clone identity, relay notifications | 18 |
 | Detect-only (bonded / encrypted) | signature yes, GATT closed | 14 |
-| Detect-only (not a BLE-audio link) | Classic audio / USB / cellular | 21 |
+| Detect-only (not a BLE-audio link) | Classic audio / USB / cellular | 22 |
 
 The MITM relay is **codec-agnostic**: it forwards opaque notification frames, so
 it lands a frame on the victim app for all of the live-notify set even where we
@@ -36,9 +36,11 @@ where it streams live, intercepted and MITM'd. `live` = live BLE audio notify;
 
 | Device | Audio path | Occupy | Live intercept | File intercept | MITM relay | Confirmed |
 |---|---|:--:|:--:|:--:|:--:|:--:|
+| Everysight Maverick AI | ble_control_only | ✅ | — | — | — | yes |
 | Senstone | file_sync_ble | ✅ | — | ✅ | ◐ | yes |
 | Sogou Smart Recorder C1 (搜狗录音笔 C1) | file_sync_ble | ✅ | — | ✅ | ◐ | · |
 | reSpeaker Clip | file_sync_ble | ✅ | — | ✅ | ◐ | yes |
+| ADeus (adamcohenhillel/ADeus) | live_ble_notify | ✅ | ✅ | — | ✅ | yes |
 | Aura (open-source Omi clone) | live_ble_notify | ✅ | ✅ | — | ✅ | · |
 | Brilliant Labs Monocle | live_ble_notify | ✅ | ✅ | — | ✅ | · |
 | ClaspNode / HarnessNode / VoiceBridge (g150446/voice-clasp-node) | live_ble_notify | ✅ | ✅ | — | ✅ | yes |

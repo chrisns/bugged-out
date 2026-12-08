@@ -1,5 +1,5 @@
 /* GENERATED from sentry/signatures.json by gen_signatures.py. Do not edit. */
-/* 109 signature rows from 87 catalogued devices. */
+/* 112 signature rows from 96 catalogued devices. */
 static const struct signature SIGS[] = {
 	{ "Omi", SIG_UUID128, BT_UUID_128_ENCODE(0x19b10000,0xe8f2,0x537e,0x4f6c,0xd104768a1214), 0, 0, NULL, SC_IN },
 	{ "Omi", SIG_NAME_PREFIX, {0}, 0, 0, "omi", SC_IN },
@@ -110,5 +110,8 @@ static const struct signature SIGS[] = {
 	{ "ClaspNode / HarnessNode / VoiceBridge (g150446/voice-clasp-node)", SIG_NAME_PREFIX, {0}, 0, 0, "VoiceBridge", SC_IN },
 	{ "BubblePal / CocoMate (Haivivi AI companion toy)", SIG_NAME_PREFIX, {0}, 0, 0, "bubblepal", SC_NOTBLE },
 	{ "BubblePal / CocoMate (Haivivi AI companion toy)", SIG_NAME_PREFIX, {0}, 0, 0, "cocomate", SC_NOTBLE },
+	{ "ADeus (adamcohenhillel/ADeus)", SIG_UUID128, BT_UUID_128_ENCODE(0x4fafc201,0x1fb5,0x459e,0x8fcc,0xc5c9c331914b), 0, 0, NULL, SC_IN },
+	{ "Everysight Maverick AI", SIG_UUID128, BT_UUID_128_ENCODE(0xe73f41ea,0x45e9,0xf9aa,0x514b,0xfa5349b08e50), 0, 0, NULL, SC_IN },
+	{ "Everysight Maverick AI", SIG_NAME_PREFIX, {0}, 0, 0, "EV", SC_IN },
 };
 #define N_SIGS ((int)(sizeof(SIGS) / sizeof(SIGS[0])))

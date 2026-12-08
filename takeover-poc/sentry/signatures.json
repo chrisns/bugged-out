@@ -1327,6 +1327,129 @@
       "name_patterns": [],
       "mfg_company_ids": [],
       "source": "https://heycurio.com/blog/inside-curio-s-app-connected-ai-toys-how-the-technology-works (official: BLE used only for setup/pairing + Wi-Fi onboarding; conversation runs over Wi-Fi to cloud). APK com.curiomobileapp v1.1.5 (React Native, react-native-ble-manager; JS bundle has a BLE toy scan+connect flow) confirms BLE is present. A candidate custom UUID family 25e41d54/55/56-e6aa-46df-8e9c-e369077fce1b appears in the bundle but its role/advertisement is ambiguous, so left out. No confirmed advertised UUID or scan name"
+    },
+    {
+      "name": "ADeus (adamcohenhillel/ADeus)",
+      "vendor": "open-source (Adam Cohen Hillel)",
+      "category": "pendant",
+      "audio_path": "live_ble_notify",
+      "scope": "in_scope",
+      "confirmed": true,
+      "service_uuids_128": [
+        "4fafc201-1fb5-459e-8fcc-c5c9c331914b"
+      ],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [],
+      "source": "github.com/adamcohenhillel/ADeus @4cac1b2 devices/esp32-c3/main/BLE/Server.cpp: SERVICE_UUID 4fafc201-1fb5-459e-8fcc-c5c9c331914b, pAdvertising->addServiceUUID(SERVICE_UUID) (in advertisement), audio notified on char beb5483e-...; BLEDevice::init(\"ESP32\") so local name is generic 'ESP32' (not a usable matcher). NOTE: this UUID is the Neil Kolban/Arduino-ESP32 BLE sample service already catalogued as 'White-label ESP32 clone' — ADeus's advertised signature is indistinguishable from that generic entry; listed here as a named 3.4k-star product for completeness. Unbonded sample GATT, so in scope."
+    },
+    {
+      "name": "Everysight Maverick AI",
+      "vendor": "Everysight",
+      "category": "glasses",
+      "audio_path": "ble_control_only",
+      "scope": "in_scope",
+      "confirmed": true,
+      "service_uuids_128": [
+        "e73f41ea-45e9-f9aa-514b-fa5349b08e50"
+      ],
+      "service_uuids_16": [],
+      "name_patterns": [
+        "(?i)^EV[0-9]{3,4}$"
+      ],
+      "mfg_company_ids": [],
+      "source": "everysight.github.io/maverick-ai-docs/guides/communication/ (official SDK docs, verified from raw HTML): GATT service e73f41ea-45e9-f9aa-514b-fa5349b08e50; native scan examples filter on it via Android ScanFilter.setServiceUuid and iOS scanForPeripherals(withServices:), both advertisement-level matches, so the service UUID is advertised. Bluetooth name 'EV' + glasses number, e.g. EV0080. BLE 4.2+ peripheral/GATT; glasses have a microphone but BLE audio streaming not documented, so BLE is control/data. No bonding gate in the scan path -> in scope."
+    },
+    {
+      "name": "Looktech AI Glasses (Entertech; rebadged Polar MEMO)",
+      "vendor": "Entertech (Looktech brand)",
+      "category": "glasses",
+      "audio_path": "bt_classic_audio",
+      "scope": "out_not_ble",
+      "confirmed": true,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [],
+      "source": "github.com/Entertech/looktech-glasses-sdk @187d839 docs/PROTOCOL.md + looktech_glasses_sdk/rfcomm_transport.py + bt_discovery.py: official Python SDK shows the glasses speak BT Classic SPP/RFCOMM (SDP-queried UUID16s 0x2024 EDU-AUDIO, 0x2025 EDU-IMG, 0x2026 OTA — these are RFCOMM/SDP records, NOT BLE adv or GATT), with A2DP/HFP/AVRCP for audio and WiFi for bulk media export. No BLE in the documented stack. Developer-firmware pairing name prefix 'EDU-' (bt_discovery.DEFAULT_NAME_PREFIX); retail BT name unverified. Nothing to match on a passive BLE scan -> out of scope."
+    },
+    {
+      "name": "DingTalk A1 / A1 Pro",
+      "vendor": "DingTalk (Alibaba)",
+      "category": "card",
+      "audio_path": "unknown",
+      "scope": "unknown",
+      "confirmed": false,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [],
+      "source": "gizmochina.com/2025/08/26/dingtalk-a1-ai-recorder-launched; scmp.com article 3324091 (credit-card recorder, 3.8mm, magnetic phone attach); A1 Pro launched Apr 2026. Real shipping Alibaba recorder that syncs to the DingTalk app. No firmware/APK/FCC/sniff source read for its radio, so transport (BLE file-sync vs WiFi) unconfirmed; arrays empty pending a device-in-hand scan."
+    },
+    {
+      "name": "Nirva Necklace / Bracelet",
+      "vendor": "Nirva",
+      "category": "pendant",
+      "audio_path": "unknown",
+      "scope": "unknown",
+      "confirmed": false,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [],
+      "source": "techcrunch.com/2026/10/22/nirva-raises-33m... ; notebookcheck.net 1201033 (CES 2026 tease). Titanium ambient-AI pendant/bracelet, dual mics, IMU, on-device processing, $249, shipping end-2026. No public FCC/app/firmware source gives a BLE fingerprint; arrays empty."
+    },
+    {
+      "name": "Bee Eclipse",
+      "vendor": "Bee / Amazon",
+      "category": "card",
+      "audio_path": "unknown",
+      "scope": "unknown",
+      "confirmed": false,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [],
+      "source": "engadget.com article 2287245; aboutamazon.com/.../amazon-personal-ai-bee-frontier-bee-eclipse (launched 15 Oct 2026). Credit-card recorder, magnetic phone-back mount, dual mics, $99.99. Distinct new form factor from the catalogued Bee Pioneer/Frontier pendant. May reuse the Bee BLE service 03d5d5c4-a86c-11ee-9d89-8f2089a49e7e (already catalogued for the Bee pendant) but unverified for Eclipse, so arrays left empty."
+    },
+    {
+      "name": "Meta Muse Charm",
+      "vendor": "Meta",
+      "category": "pin",
+      "audio_path": "standalone",
+      "scope": "unknown",
+      "confirmed": false,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [],
+      "source": "axios.com/2026/09/23/meta-muse-ai-hardware; digitaltrends.com/wearables/metas-muse-charm... (Meta Connect 2026, 23 Sep 2026). Keychain AI fob: mics, speakers, front/rear cameras, 2-inch OLED, own 5G, phone-free. Records/listens for the Muse agent. No teardown/FCC read; cannot assume it reuses Meta's catalogued company IDs (0x01AB/0x058E), so arrays empty. Spring-2027 ship."
+    },
+    {
+      "name": "Halliday Glasses (+ ring controller)",
+      "vendor": "Halliday Holdings",
+      "category": "glasses",
+      "audio_path": "unknown",
+      "scope": "unknown",
+      "confirmed": false,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [],
+      "source": "apps.apple.com/us/app/halliday/id6744673885 (HALLIDAY HOLDINGS PTE. LTD.; pairs 'Glasses & Ring' or 'Glasses Only'). DigiWindow AI glasses with mic, shipping since 2025. App-store listing only; no UUID/name/FCC exhibit read, so arrays empty pending an APK teardown or sniff."
+    },
+    {
+      "name": "Motorola / Lenovo Qira pendant (prototype)",
+      "vendor": "Motorola / Lenovo",
+      "category": "pendant",
+      "audio_path": "unknown",
+      "scope": "unknown",
+      "confirmed": false,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [],
+      "source": "CES 2026 coverage: techradar.com 'external brains'; eweek.com/de/news/motorola-ai-wearable-ces-2026. Camera+mic AI pendant for the Qira assistant, shown as a prototype. No firmware/app/FCC fingerprint public; logged as a row to fill. Prototype, not yet shipping."
     }
   ]
 }
