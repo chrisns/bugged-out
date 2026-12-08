@@ -88,15 +88,13 @@
     <div class="dev-list" id="sy-devs" style="margin-top:12px"></div>
   </div>
   <div class="dash span">
-    <div class="dash-head"><span class="eyebrow on-paper">Device control: write abuse</span></div>
-    <div class="hint" style="margin-top:8px">
-      Every control below is a write to an <strong>unencrypted, unpaired</strong> characteristic. Each one occupies the device, writes, and releases, so it only works while the device is free of its own phone. On the Omi family we have mapped:
-      <ul style="margin:8px 0 0 18px;line-height:1.5">
-        <li><strong>Buzz</strong> — fire the haptic motor.</li>
-        <li><strong>Flash LED</strong> — write the LED dim ratio (the reliable, visible one).</li>
-        <li><strong>Mute mic</strong> / <strong>Power off</strong> — where the build exposes those characteristics.</li>
-        <li><strong>Set clock</strong> — write the device RTC. It timestamps its own recordings from this, so an attacker controls (or destroys) their forensic time.</li>
-        <li><strong>Take over</strong> / <strong>MITM</strong> — hold it off-air, or clone it and relay to the victim's app. (These two prompt first.)</li>
+    <div class="dash-head"><span class="eyebrow on-paper">What the controls do</span></div>
+    <div class="hint" style="margin-top:8px;line-height:1.55">
+      Each in-scope device above lists what is <strong>achievable</strong> on it and shows live buttons. Everything is a write to an <strong>unencrypted, unpaired</strong> characteristic. A control write occupies the device, writes, and releases, so it <strong>only works while the device is free of its own phone</strong>.
+      <ul style="margin:8px 0 0 18px">
+        <li><strong>Control writes</strong> (Omi family): <em>Buzz</em> (haptic), <em>Flash LED</em> (the reliable, visible one), <em>Mute mic</em>, <em>Power off</em> (where the build exposes the characteristic), and <em>Set clock</em> — writing the device RTC, which timestamps its own recordings, so an attacker controls or destroys their forensic time.</li>
+        <li><strong>Occupy</strong>: <em>Take over</em> holds it off-air from its own app; <em>MITM</em> clones it and relays to the victim's app. These two prompt first; the control writes fire directly.</li>
+        <li><strong>Firmware flash (OTA/DFU)</strong>: shown per device as a verdict, not an action here. The ceiling is signing: Omi's OTA is open-transport but RSA-2048 signed (no unsigned push); some open devices (e.g. Fieldy) expose unauthenticated SMP, and Brilliant glasses take arbitrary Lua over BLE. See <a href="https://github.com/chrisns/bugged-out/blob/main/takeover-poc/FEATURE-MATRIX.md">the feature matrix</a>.</li>
       </ul>
       The board's own clock is set from this browser on connect, so the detection log above is wall-clock timestamped.
     </div>

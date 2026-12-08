@@ -97,6 +97,35 @@ Sources for each row are in [`sentry/capabilities.json`](sentry/capabilities.jso
 - OTA posture: Omi is the good case (open SMP transport, but MCUboot enforces RSA-2048 signed images). Fieldy exposes MCUmgr/SMP with no auth and signing is an open question. reSpeaker ships the default signing key and its BLE-path enforcement is unconfirmed.
 - Factory reset / wipe over BLE: confirmed on Mentra (factory_reset), reSpeaker (AT+FACTORY / AT+FORMAT also wipes the SD card), and Plaud (delete-all + depair). Omi, Fieldy and EyeVue restrict full reset to a physical action.
 
+### Firmware flashing (OTA/DFU), in depth
+
+Pushing new firmware is the deepest write abuse: it turns a recorder into
+anything. The ceiling is **image signing, not the link** — an open transport is
+harmless if the bootloader rejects unsigned images, and a signed-but-default-key
+device is not. Verdicts below are per the sources in
+[`capabilities.json`](sentry/capabilities.json); none is a live push.
+
+| Device (link) | Firmware-flash verdict |
+|---|---|
+| Omi / Friend (BasedHardware) / OpenGlass (open) | blocked — no unsigned-firmware push (signed images, or no BLE OTA path) |
+| Fieldy 3 / Compass (Field Labs) (open) | achievable — unauthenticated OTA/DFU path on the link |
+| Plaud (Note / NotePin / Note Pro) (bonded) | achievable — unauthenticated OTA/DFU path on the link |
+| Even Realities G1 (bonded) | unknown — not researched |
+| Brilliant Labs Frame / Halo (open) | achievable — unauthenticated OTA/DFU path on the link |
+| Mentra / MentraOS (Nex spec) (open) | blocked — no unsigned-firmware push (signed images, or no BLE OTA path) |
+| SoniCloud (CB08 / QS668 / pnote) (open) | achievable — unauthenticated OTA/DFU path on the link |
+| EyeVue E09 (ODM family) (open) | achievable — unauthenticated OTA/DFU path on the link |
+| Wizpr Ring (VTouch) (open) | unknown — not researched |
+| reSpeaker Clip (Seeed) (bonded) | achievable — unauthenticated OTA/DFU path on the link |
+| Bee (Bee / Amazon) (open) | unknown — not researched |
+| Limitless Pendant (bonded) | unknown — not researched |
+
+The pattern: the one device that did OTA right (Omi: open SMP, RSA-2048 signed)
+is safe from a firmware push; the open-SMP-no-auth devices (Fieldy) and the
+ship-the-default-key devices (reSpeaker) are not, and arbitrary-code devices
+(Brilliant Lua) do not even need an OTA path. Encryption-or-signing, again, is
+the only thing that holds.
+
 ## Does the audio reach the browser
 
 Two separate paths. The **served Web Bluetooth page** connects directly to a handful

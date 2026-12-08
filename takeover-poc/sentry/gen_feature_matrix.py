@@ -114,6 +114,35 @@ def main():
         for h in cap["highlights"]:
             w(f"- {h}")
         w("")
+
+    # Firmware flashing is the deepest write abuse; give it its own read.
+    OTA_VERDICT = {
+        "no": "blocked — no unsigned-firmware push (signed images, or no BLE OTA path)",
+        "char": "achievable — unauthenticated OTA/DFU path on the link",
+        "likely": "likely achievable — OTA path present, auth unconfirmed",
+        "events": "n/a", "proven": "achievable", "unknown": "unknown — not researched",
+    }
+    w("### Firmware flashing (OTA/DFU), in depth")
+    w("")
+    w("Pushing new firmware is the deepest write abuse: it turns a recorder into")
+    w("anything. The ceiling is **image signing, not the link** — an open transport is")
+    w("harmless if the bootloader rejects unsigned images, and a signed-but-default-key")
+    w("device is not. Verdicts below are per the sources in")
+    w("[`capabilities.json`](sentry/capabilities.json); none is a live push.")
+    w("")
+    w("| Device (link) | Firmware-flash verdict |")
+    w("|---|---|")
+    for e in cap["capabilities"]:
+        link = "bonded" if e.get("link") == "bonded" else "open"
+        v = OTA_VERDICT.get(e.get("ota", "unknown"), "unknown")
+        w(f"| {e['device']} ({link}) | {v} |")
+    w("")
+    w("The pattern: the one device that did OTA right (Omi: open SMP, RSA-2048 signed)")
+    w("is safe from a firmware push; the open-SMP-no-auth devices (Fieldy) and the")
+    w("ship-the-default-key devices (reSpeaker) are not, and arbitrary-code devices")
+    w("(Brilliant Lua) do not even need an OTA path. Encryption-or-signing, again, is")
+    w("the only thing that holds.")
+    w("")
     w("## Does the audio reach the browser")
     w("")
     w("Two separate paths. The **served Web Bluetooth page** connects directly to a handful")

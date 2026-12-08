@@ -46,47 +46,43 @@ function render(){
   el.innerHTML = "";
   for(const d of list){
     const w = warmth(d.rssi);
-    const scopeCls = d.scope && d.scope.startsWith("in-scope") ? "scope-in" : "scope-out";
+    const inScope = !!(d.scope && d.scope.startsWith("in-scope"));
+    const caps = capsFor(d.dev, d.scope);
     const div = document.createElement("div");
     div.className = "dev";
     div.innerHTML = `
       <div class="dev-top">
         <span class="dev-name">${esc(d.dev)}</span>
-        <span class="pill ${scopeCls==='scope-in'?'bad':'unk'}">${esc(d.scope||"")}</span>
+        <span class="pill ${inScope?'bad':'unk'}">${esc(d.scope||"")}</span>
         <span class="dev-addr">${esc(d.addr)}${d.name?(" · '"+esc(d.name)+"'"):""}</span>
       </div>
       <div class="meter-wrap"><i style="width:${w.pct}%;background:${w.color}"></i></div>
       <div class="dev-foot">
         <span><span class="warmcold" style="color:${w.color}">${w.label}</span> · <span class="rssi-num">${d.rssi} dBm</span> · seen ${d.n}×${d.first?(" · first "+esc(tstr(d.first))+", last "+esc(tstr(d.last))):""}</span>
-        <span></span>
+      </div>
+      <div class="dev-caps" style="margin-top:6px;font-size:12px;opacity:.85;line-height:1.5">
+        <strong>Achievable:</strong> ${esc(caps.summary)}${caps.firmware?('<br><strong>Firmware flash:</strong> '+esc(caps.firmware)):''}
       </div>`;
-    const foot = div.querySelector(".dev-foot > span:last-child");
-    if (d.scope && d.scope.startsWith("in-scope")) {
-      const mkT = (cls, text, op, label) => {   // occupy-style command (buzz/takeover/MITM)
-        const b = document.createElement("button");
-        b.className = cls; b.textContent = text; b.style.marginLeft = "6px";
-        b.onclick = () => sendTarget(d.addr, op, label);
-        foot.appendChild(b); return b;
-      };
-      const mkC = (text, sel, value, label) => {   // control-write abuse (no prompt)
-        const b = document.createElement("button");
-        b.className = "btn"; b.textContent = text; b.style.marginLeft = "6px";
-        b.onclick = () => sendCtrl(d.addr, sel, value, label);
-        foot.appendChild(b); return b;
-      };
+    if (inScope) {
       const epochLE = () => { const e = Math.floor(Date.now()/1000);
         return [e & 0xff, (e>>8) & 0xff, (e>>16) & 0xff, (e>>24) & 0xff]; };
+      const actions = document.createElement("div");
+      actions.className = "dev-actions"; actions.style.cssText = "margin-top:8px;display:flex;flex-wrap:wrap;align-items:center;gap:6px";
+      const grp = (text) => { const s=document.createElement("span"); s.textContent=text; s.style.cssText="font-size:12px;opacity:.65;margin-left:6px"; actions.appendChild(s); };
+      const mkT = (cls, text, op, label) => { const b=document.createElement("button"); b.className=cls; b.textContent=text; b.onclick=()=>sendTarget(d.addr,op,label); actions.appendChild(b); };
+      const mkC = (text, sel, value, label) => { const b=document.createElement("button"); b.className="btn"; b.textContent=text; b.onclick=()=>sendCtrl(d.addr,sel,value,label); actions.appendChild(b); };
       if (isOmiFamily(d.dev)) {
-        // Omi family: the full control-write surface we have mapped. Each occupies
-        // the device, writes one characteristic, and releases (device must be free).
+        grp("control writes:");
         mkT("btn", "Buzz", 0x01, "Buzz");
         mkC("Flash LED", 0x11, [0x00], "Flash LED (ledDim)");
         mkC("Mute mic", 0x15, [0x01], "Mute mic");
         mkC("Set clock", 0x31, epochLE(), "Set target clock");
         mkC("Power off", 0x16, [0x01], "Power off");
       }
+      grp("occupy:");
       mkT("btn danger", "Take over", 0x03, "Take over (hold off-air)");
       mkT("btn danger", "MITM", 0x05, "Full man-in-the-middle (mirror + clone)");
+      div.appendChild(actions);
     }
     el.appendChild(div);
   }
@@ -103,6 +99,24 @@ function onDetection(ev){
 
 // Omi-family devices share one firmware, so we know their full control surface.
 function isOmiFamily(devLabel){ return /\bomi\b|friend \(basedhardware|openglass/i.test(devLabel||""); }
+
+// What is achievable on a device, for the per-device readout. Mirrors the feature
+// matrix (takeover-poc/FEATURE-MATRIX.md): generic abuse follows from scope, the
+// bespoke control surface from what we have mapped. firmware = the OTA/DFU verdict.
+function capsFor(dev, scope){
+  const s = scope || "";
+  if (s.startsWith("in-scope")) {
+    if (isOmiFamily(dev)) return {
+      summary: "live audio intercept · occupy / hold off-air · buzz · flash LED · mute · set clock · power off · read stored recordings · full MITM relay to a victim app",
+      firmware: "blocked — OTA is MCUmgr/SMP but images are RSA-2048 signed, so no unsigned push" };
+    return {
+      summary: "live audio intercept · occupy / hold off-air · full MITM relay. Device-specific control writes need its own characteristics mapped first.",
+      firmware: "varies — unauthenticated SMP on some open devices (e.g. Fieldy); see the feature matrix" };
+  }
+  if (s.includes("bonded")) return { summary: "bonded / encrypted link — detectable, but cannot be intercepted or driven.", firmware: null };
+  if (s.includes("not on BLE")) return { summary: "audio does not cross a phone-facing BLE link — detectable only.", firmware: null };
+  return { summary: "scope unknown — detectable; needs a scan to confirm what is reachable.", firmware: null };
+}
 
 function parseAddr(addrStr){
   const m = (addrStr||"").match(/([0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5})/);
