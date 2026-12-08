@@ -98,6 +98,29 @@ the silicon, not the product, so they are noted but never used as a sole matcher
 | Kids / GPS SOS watches | various | toy | cellular listen-in | none (audio over LTE) | Yes | out_not_ble | safewise.com |
 | White-label ESP32 clone | AliExpress/Temu | pendant | live BLE notify | 128: `4fafc201-1fb5-459e-8fcc-c5c9c331914b`; name `ESP32*` | Yes | in_scope | Espressif/Arduino sample |
 | White-label Nordic UART device | generic (nRF) | pendant | live BLE notify | 128: NUS `6e400001-...`; name `Nordic_UART` | Yes | in_scope | Nordic nRF Connect SDK |
+| Wizpr Ring | VTouch | ring | live BLE notify | 128: `00000000-dc2e-4362-93d3-df429eb3ad10`; name `WIZPR RING` | Yes | in_scope | github.com/vtouchio/wizpr-ring-sdk |
+| Mentra Live | Mentra | glasses | live BLE notify | 128: `00004860-...`; names `Xy_A`/`XyBLE_`/`mentra_live` | Yes | in_scope | Mentra-Community/MentraOS |
+| Mentra Nex (Display) | Mentra | glasses | unknown | 128: `00004860-...`; names `Nex1-`/`MENTRA_DISPLAY_` | Yes | in_scope | Mentra-Community/MentraOS |
+| EyeVue E09 (ODM) | EyeVue / JieLi ODM | glasses | live BLE notify | name `E09`/`eyevue` (service `0xAA12` is GATT-only) | Yes | in_scope | e09-reverse; Alternative-HeyCyan |
+| Meizu MYVU / StarV Air | Meizu (Hubei Yuan Times) | glasses | unknown | mfg `0x0BD1` (ASCII `MYVU` sits in a `0x0BD2`=IDEC field) | Yes | unknown | Alternative-HeyCyan + SIG list |
+| MemoMind One | MemoMind (mfr unverified) | glasses | BT Classic | name `memomind` (service `fb349b5f-...` is GATT-only) | Yes | unknown | Alternative-HeyCyan |
+| Owl (OwlAIProject) | OwlAIProject (OSS) | pendant | live BLE notify | 128: `03d5d5c4-a86c-11ee-...` (= Bee); name `xiao_esp32s3_sense` | Yes | in_scope | github.com/OwlAIProject/Owl |
+| SoniCloud recorder family (CB08/QS668/pnote) | SoniCloud 声云 | recorder | live BLE notify | 16: `0xAE20`; 128: `0000ae20-...`; names `qs668`/`cb08` | Yes | in_scope | SonicloudTech/sonicloud_opensdk |
+| ESP-IDF gatt_server demo | Espressif sample | module | — | 128: `000000ff`/`000000ee`; name `ESP_GATTS_DEMO` | Yes | in_scope | espressif/esp-idf |
+| ESP-IDF ble_spp_server demo | Espressif sample | module | serial passthrough | 16: `0xABF0`; name `ESP_SPP_SERVER` | Yes | in_scope | espressif/esp-idf |
+| NimBLE bleprph sample | Apache Mynewt / ESP-IDF | module | — | 16: `0x1811`; names `nimble-bleprph`/`nimble` | Yes | in_scope | espressif/esp-idf |
+| HM-10 / DX-BT24 / JDY class | DX Smart / CC2541 clones | module | serial passthrough | 16: `0xFFE0`; names `BT24`/`HMSoft`/`JDY-` | Yes | in_scope | DX-BT24 manual, HM-10 datasheet |
+| SwitchBot AI MindClip | SwitchBot | clip | file-sync BLE | unknown (BLE AAC chunk transfer) | No | unknown | switch-bot.com; jetstream.blog |
+| Memoket Gem | Memoket | pendant | file-sync BLE | unknown | No | unknown | ifa-berlin; producthunt |
+| Vocci Ring | Vocci | ring | file-sync BLE | unknown | No | unknown | engadget |
+| Xiaomi AI Glasses | Xiaomi | glasses | BT Classic | unknown | No | out_bonded | mi.com support |
+| FFF0-family serial module | TI / Feasycom lineage | module | serial passthrough | 16: `0xFFF0` (unconfirmed) | No | in_scope | search-level only |
+| Notta Memo | Notta | card | file-sync BLE | unknown | No | unknown | fccid.io/2BOOZ-NOTTA |
+| Notta Memo Pro | Notta | card | Wi-Fi / cloud | unknown | No | unknown | fccid.io/2BOOZNMP01A |
+| Sogou Smart Recorder C1 | Sogou / Tencent | recorder | file-sync BLE | unknown (nRF52810) | No | in_scope | Nordic Semiconductor news |
+| Vobot V05E | Vobot | card | unknown | unknown | No | unknown | sync-sign.com |
+| Shenzhen E-Ran A1 | E-Ran (ODM) | recorder | unknown | unknown | No | unknown | fccid.io/2A8NVA1 |
+| iFLYTEK SR series (SR702/SR502/SR302 Pro) | iFLYTEK | recorder | USB sync | unknown | No | unknown | iFLYTEK manuals |
 
 ## Per-device notes (only where non-obvious)
 
@@ -185,9 +208,10 @@ kids/GPS SOS watches (listen-in over cellular). Vuzix Z100 is display-only with 
 
 ## Bottom line
 
-- 52 devices and families catalogued. 23 have a confirmed, passively matchable advertised signature a
-  scanner can act on today; the rest are either confirmed as out of BLE scope, or genuinely unknown
-  and flagged "needs a scan".
+- 75 devices and families catalogued (a December 2026 sweep added 23: see
+  [part 6](cross-device-ble-evidence-6-new-entrants.md) for the per-device evidence). 35 have a
+  confirmed, passively matchable advertised signature a scanner can act on today; the rest are either
+  confirmed as out of BLE scope, or genuinely unknown and flagged "needs a scan".
 - Strongest new matchers: the Plaud family (`0x1910` plus a model code read straight from the
   manufacturer data: 880/882/888/881/860), Even Realities G1 (`^G1_\d+_(L|R)_` over open NUS, in
   scope), Brilliant Frame and Halo (`7a230001-...`, names `Frame XX`/`Halo XX`, bonded), and the Meta

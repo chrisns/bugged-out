@@ -10,9 +10,13 @@
       "audio_path": "live_ble_notify",
       "scope": "in_scope",
       "confirmed": true,
-      "service_uuids_128": ["19b10000-e8f2-537e-4f6c-d104768a1214"],
+      "service_uuids_128": [
+        "19b10000-e8f2-537e-4f6c-d104768a1214"
+      ],
       "service_uuids_16": [],
-      "name_patterns": ["(?i)^omi$"],
+      "name_patterns": [
+        "(?i)^omi$"
+      ],
       "mfg_company_ids": [],
       "source": "https://docs.omi.me/doc/developer/Protocol (firmware transport.c, plain BT_GATT_PERM_READ)"
     },
@@ -23,9 +27,13 @@
       "audio_path": "live_ble_notify",
       "scope": "in_scope",
       "confirmed": true,
-      "service_uuids_128": ["19b10000-e8f2-537e-4f6c-d104768a1214"],
+      "service_uuids_128": [
+        "19b10000-e8f2-537e-4f6c-d104768a1214"
+      ],
       "service_uuids_16": [],
-      "name_patterns": ["(?i)^friend"],
+      "name_patterns": [
+        "(?i)^friend"
+      ],
       "mfg_company_ids": [],
       "source": "cross-device-ble-evidence.md (Omi/Friend shared firmware)"
     },
@@ -36,9 +44,13 @@
       "audio_path": "live_ble_notify",
       "scope": "in_scope",
       "confirmed": true,
-      "service_uuids_128": ["19b10000-e8f2-537e-4f6c-d104768a1214"],
+      "service_uuids_128": [
+        "19b10000-e8f2-537e-4f6c-d104768a1214"
+      ],
       "service_uuids_16": [],
-      "name_patterns": ["(?i)^openglass$"],
+      "name_patterns": [
+        "(?i)^openglass$"
+      ],
       "mfg_company_ids": [],
       "source": "https://github.com/BasedHardware/openglass firmware.ino (plain READ|NOTIFY, no security setup)"
     },
@@ -49,11 +61,15 @@
       "audio_path": "live_ble_notify",
       "scope": "in_scope",
       "confirmed": false,
-      "service_uuids_128": ["19b10000-e8f2-537e-4f6c-d104768a1214"],
+      "service_uuids_128": [
+        "19b10000-e8f2-537e-4f6c-d104768a1214"
+      ],
       "service_uuids_16": [],
-      "name_patterns": [],
+      "name_patterns": [
+        "(?i)^aura"
+      ],
       "mfg_company_ids": [],
-      "source": "cross-device-ble-evidence.md (Omi-derived ESP32-S3 firmware; advertised name not captured)"
+      "source": "cross-device-ble-evidence.md (Omi-derived ESP32-S3 firmware; advertised name not captured) | name pattern 'AURA'/'AURA Glass' from thesohamdatta/Aura-Wearable-AI config.h BLE_DEVICE_NAME"
     },
     {
       "name": "Fieldy (formerly Compass AI)",
@@ -62,9 +78,14 @@
       "audio_path": "live_ble_notify",
       "scope": "in_scope",
       "confirmed": true,
-      "service_uuids_128": ["82a48422-3ca9-4156-ae67-4170f58666e0", "4fafc201-1fb5-459e-8fcc-c5c9c331914b"],
+      "service_uuids_128": [
+        "82a48422-3ca9-4156-ae67-4170f58666e0",
+        "4fafc201-1fb5-459e-8fcc-c5c9c331914b"
+      ],
       "service_uuids_16": [],
-      "name_patterns": ["^compass-"],
+      "name_patterns": [
+        "^compass-"
+      ],
       "mfg_company_ids": [],
       "source": "cross-device-ble-evidence-3-apk.md (com.compasswearable APK teardown)"
     },
@@ -75,8 +96,12 @@
       "audio_path": "live_ble_notify",
       "scope": "unknown",
       "confirmed": true,
-      "service_uuids_128": ["03d5d5c4-a86c-11ee-9d89-8f2089a49e7e"],
-      "service_uuids_16": ["0xD5C4"],
+      "service_uuids_128": [
+        "03d5d5c4-a86c-11ee-9d89-8f2089a49e7e"
+      ],
+      "service_uuids_16": [
+        "0xD5C4"
+      ],
       "name_patterns": [],
       "mfg_company_ids": [],
       "source": "cross-device-ble-evidence (part 4, off-brand teardown); carried forward in brief"
@@ -88,7 +113,9 @@
       "audio_path": "live_ble_notify",
       "scope": "in_scope",
       "confirmed": true,
-      "service_uuids_128": ["001120a0-2233-4455-6677-889912345678"],
+      "service_uuids_128": [
+        "001120a0-2233-4455-6677-889912345678"
+      ],
       "service_uuids_16": [],
       "name_patterns": [],
       "mfg_company_ids": [],
@@ -101,7 +128,9 @@
       "audio_path": "file_sync_ble",
       "scope": "in_scope",
       "confirmed": true,
-      "service_uuids_128": ["f000afc1-0451-4000-b000-000000000000"],
+      "service_uuids_128": [
+        "f000afc1-0451-4000-b000-000000000000"
+      ],
       "service_uuids_16": [],
       "name_patterns": [],
       "mfg_company_ids": [],
@@ -114,7 +143,9 @@
       "audio_path": "live_ble_notify",
       "scope": "unknown",
       "confirmed": true,
-      "service_uuids_128": ["1a3fd0e7-b1f3-ac9e-2e49-b647b2c4f8da"],
+      "service_uuids_128": [
+        "1a3fd0e7-b1f3-ac9e-2e49-b647b2c4f8da"
+      ],
       "service_uuids_16": [],
       "name_patterns": [],
       "mfg_company_ids": [],
@@ -127,7 +158,9 @@
       "audio_path": "file_sync_ble",
       "scope": "out_bonded",
       "confirmed": true,
-      "service_uuids_128": ["632de001-604c-446b-a80f-7963e950f3fb"],
+      "service_uuids_128": [
+        "632de001-604c-446b-a80f-7963e950f3fb"
+      ],
       "service_uuids_16": [],
       "name_patterns": [],
       "mfg_company_ids": [],
@@ -140,11 +173,15 @@
       "audio_path": "file_sync_ble",
       "scope": "in_scope",
       "confirmed": true,
-      "service_uuids_128": ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"],
+      "service_uuids_128": [
+        "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
+      ],
       "service_uuids_16": [],
-      "name_patterns": [],
+      "name_patterns": [
+        "^Clip [0-9A-Fa-f]{4}$"
+      ],
       "mfg_company_ids": [],
-      "source": "https://wiki.seeedstudio.com/respeaker_clip_firmware_development_guide/ (Nordic UART base, no documented link security)"
+      "source": "https://wiki.seeedstudio.com/respeaker_clip_firmware_development_guide/ (Nordic UART base, no documented link security) | name 'Clip XXXX' from Seeed-Studio/reSpeaker_Clip ble.c generate_device_name() (the NUS 6E400001 is written into the scan response as truncated ASCII, so the advertised name is the reliable matcher)"
     },
     {
       "name": "Brilliant Labs Monocle",
@@ -153,7 +190,9 @@
       "audio_path": "live_ble_notify",
       "scope": "in_scope",
       "confirmed": false,
-      "service_uuids_128": ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"],
+      "service_uuids_128": [
+        "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
+      ],
       "service_uuids_16": [],
       "name_patterns": [],
       "mfg_company_ids": [],
@@ -166,8 +205,12 @@
       "audio_path": "file_sync_ble",
       "scope": "out_bonded",
       "confirmed": true,
-      "service_uuids_128": ["00001910-0000-1000-8000-00805f9b34fb"],
-      "service_uuids_16": ["0x1910"],
+      "service_uuids_128": [
+        "00001910-0000-1000-8000-00805f9b34fb"
+      ],
+      "service_uuids_16": [
+        "0x1910"
+      ],
       "name_patterns": [],
       "mfg_company_ids": [],
       "source": "https://github.com/roopen219/plaude-archiver (mfg-data model code 880; app-layer E2EE payload, open link)"
@@ -179,8 +222,12 @@
       "audio_path": "file_sync_ble",
       "scope": "out_bonded",
       "confirmed": true,
-      "service_uuids_128": ["00001910-0000-1000-8000-00805f9b34fb"],
-      "service_uuids_16": ["0x1910"],
+      "service_uuids_128": [
+        "00001910-0000-1000-8000-00805f9b34fb"
+      ],
+      "service_uuids_16": [
+        "0x1910"
+      ],
       "name_patterns": [],
       "mfg_company_ids": [],
       "source": "https://github.com/Shawn-TKD/plaud-direct-pc-research ; https://docs.plaud.ai/plaud-embedded/devices.md (model code 882)"
@@ -192,8 +239,12 @@
       "audio_path": "file_sync_ble",
       "scope": "out_bonded",
       "confirmed": true,
-      "service_uuids_128": ["00001910-0000-1000-8000-00805f9b34fb"],
-      "service_uuids_16": ["0x1910"],
+      "service_uuids_128": [
+        "00001910-0000-1000-8000-00805f9b34fb"
+      ],
+      "service_uuids_16": [
+        "0x1910"
+      ],
       "name_patterns": [],
       "mfg_company_ids": [],
       "source": "https://github.com/mar-maradnus/openplaudit (model code 888; service UUID family)"
@@ -205,10 +256,16 @@
       "audio_path": "file_sync_ble",
       "scope": "out_bonded",
       "confirmed": true,
-      "service_uuids_128": ["00001910-0000-1000-8000-00805f9b34fb"],
-      "service_uuids_16": ["0x1910"],
+      "service_uuids_128": [
+        "00001910-0000-1000-8000-00805f9b34fb"
+      ],
+      "service_uuids_16": [
+        "0x1910"
+      ],
       "name_patterns": [],
-      "mfg_company_ids": ["0x005D"],
+      "mfg_company_ids": [
+        "0x005D"
+      ],
       "source": "https://github.com/roopen219/plaude-archiver/blob/HEAD/PLAUD_NOTE_PRO_PROTOCOL.md (real HW fw 1.0.0; model word 0x0371=881, company ID 0x005D)"
     },
     {
@@ -218,8 +275,12 @@
       "audio_path": "file_sync_ble",
       "scope": "out_bonded",
       "confirmed": true,
-      "service_uuids_128": ["00001910-0000-1000-8000-00805f9b34fb"],
-      "service_uuids_16": ["0x1910"],
+      "service_uuids_128": [
+        "00001910-0000-1000-8000-00805f9b34fb"
+      ],
+      "service_uuids_16": [
+        "0x1910"
+      ],
       "name_patterns": [],
       "mfg_company_ids": [],
       "source": "https://github.com/roopen219/plaude-archiver (mfg-data model code 860)"
@@ -232,9 +293,17 @@
       "scope": "out_not_ble",
       "confirmed": false,
       "service_uuids_128": [],
-      "service_uuids_16": ["0xFD5F"],
-      "name_patterns": ["(?i)ray-?ban"],
-      "mfg_company_ids": ["0x01AB", "0x058E", "0x0D53"],
+      "service_uuids_16": [
+        "0xFD5F"
+      ],
+      "name_patterns": [
+        "(?i)ray-?ban"
+      ],
+      "mfg_company_ids": [
+        "0x01AB",
+        "0x058E",
+        "0x0D53"
+      ],
       "source": "https://github.com/NullPxl/banrays ; SIG company_identifiers.yaml (IDs confirmed Meta/Luxottica; adv presence community-claimed). Audio is BR/EDR, BLE control bonded."
     },
     {
@@ -245,9 +314,17 @@
       "scope": "out_not_ble",
       "confirmed": false,
       "service_uuids_128": [],
-      "service_uuids_16": ["0xFD5F"],
-      "name_patterns": ["(?i)ray-?ban"],
-      "mfg_company_ids": ["0x01AB", "0x058E", "0x0D53"],
+      "service_uuids_16": [
+        "0xFD5F"
+      ],
+      "name_patterns": [
+        "(?i)ray-?ban"
+      ],
+      "mfg_company_ids": [
+        "0x01AB",
+        "0x058E",
+        "0x0D53"
+      ],
       "source": "https://github.com/NullPxl/banrays (same Meta ID family; goes quiet after connecting). Audio BR/EDR; BLE control bonded."
     },
     {
@@ -260,7 +337,10 @@
       "service_uuids_128": [],
       "service_uuids_16": [],
       "name_patterns": [],
-      "mfg_company_ids": ["0x01AB", "0x058E"],
+      "mfg_company_ids": [
+        "0x01AB",
+        "0x058E"
+      ],
       "source": "https://about.fb.com/news/2025/09/meta-ray-ban-display-ai-glasses-emg-wristband/ (no confirmed adv signature; Neural Band is a separate bonded BLE device)"
     },
     {
@@ -273,7 +353,11 @@
       "service_uuids_128": [],
       "service_uuids_16": [],
       "name_patterns": [],
-      "mfg_company_ids": ["0x01AB", "0x058E", "0x0D53"],
+      "mfg_company_ids": [
+        "0x01AB",
+        "0x058E",
+        "0x0D53"
+      ],
       "source": "https://github.com/yjeanrenaud/yj_nearbyglasses (inferred Meta ID family; no confirmed Oakley-specific sniff)"
     },
     {
@@ -283,9 +367,13 @@
       "audio_path": "live_ble_notify",
       "scope": "out_bonded",
       "confirmed": true,
-      "service_uuids_128": ["7a230001-5475-a6a4-654c-8431f6ad49c4"],
+      "service_uuids_128": [
+        "7a230001-5475-a6a4-654c-8431f6ad49c4"
+      ],
       "service_uuids_16": [],
-      "name_patterns": ["^Frame( Update)?( [0-9A-Fa-f]{2})?$"],
+      "name_patterns": [
+        "^Frame( Update)?( [0-9A-Fa-f]{2})?$"
+      ],
       "mfg_company_ids": [],
       "source": "https://docs.brilliant.xyz/frame/frame-sdk-bluetooth-specs/ (custom Lua service; BLE bonded, must pair before any communication)"
     },
@@ -296,9 +384,14 @@
       "audio_path": "live_ble_notify",
       "scope": "out_bonded",
       "confirmed": true,
-      "service_uuids_128": ["7a230001-5475-a6a4-654c-8431f6ad49c4", "8d53dc1d-1db7-4cd3-868b-8a527460aa84"],
+      "service_uuids_128": [
+        "7a230001-5475-a6a4-654c-8431f6ad49c4",
+        "8d53dc1d-1db7-4cd3-868b-8a527460aa84"
+      ],
       "service_uuids_16": [],
-      "name_patterns": ["^Halo( [0-9A-Fa-f]{2})?$"],
+      "name_patterns": [
+        "^Halo( [0-9A-Fa-f]{2})?$"
+      ],
       "mfg_company_ids": [],
       "source": "https://docs.brilliant.xyz/halo/halo-sdk-bluetooth-specs/ (Lua service + OTA/SMP service; BLE bonded)"
     },
@@ -309,9 +402,13 @@
       "audio_path": "live_ble_notify",
       "scope": "in_scope",
       "confirmed": true,
-      "service_uuids_128": ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"],
+      "service_uuids_128": [
+        "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
+      ],
       "service_uuids_16": [],
-      "name_patterns": ["^G1_\\d+_(L|R)_"],
+      "name_patterns": [
+        "^G1_\\d+_(L|R)_"
+      ],
       "mfg_company_ids": [],
       "source": "https://github.com/even-realities/EvenDemoApp ; https://gadgetbridge.org/gadgets/glasses/even-realities/ (open NUS GATT, LC3 audio over notify, no bonding; dual-arm peripherals)"
     },
@@ -337,7 +434,9 @@
       "confirmed": true,
       "service_uuids_128": [],
       "service_uuids_16": [],
-      "name_patterns": ["^Solos AirGo"],
+      "name_patterns": [
+        "^Solos AirGo"
+      ],
       "mfg_company_ids": [],
       "source": "https://fcc.report/FCC-ID/2AVSDTPM-S002/5222073.pdf (name format from AirGo manual/FCC; audio over BT Classic A2DP/HFP, not BLE)"
     },
@@ -415,7 +514,9 @@
       "confirmed": false,
       "service_uuids_128": [],
       "service_uuids_16": [],
-      "name_patterns": ["^soundcore Work"],
+      "name_patterns": [
+        "^soundcore Work"
+      ],
       "mfg_company_ids": [],
       "source": "https://fccid.io/2AOKB-D3200 (FCC: BT Classic + BLE + 2.4G Wi-Fi; audio BT Classic + Wi-Fi cloud, BLE config only; name inferred from app pick-list, not sniff)"
     },
@@ -571,7 +672,10 @@
       "confirmed": true,
       "service_uuids_128": [],
       "service_uuids_16": [],
-      "name_patterns": ["^Timekettle W4", "^YYK-Q16"],
+      "name_patterns": [
+        "^Timekettle W4",
+        "^YYK-Q16"
+      ],
       "mfg_company_ids": [],
       "source": "https://manuals.plus/timekettle/w4-pro-ai-interpreter-earbuds-manual (AI interpreter earbuds; Classic BT pairing name, not a BLE adv; audio over Classic BT)"
     },
@@ -597,7 +701,9 @@
       "confirmed": true,
       "service_uuids_128": [],
       "service_uuids_16": [],
-      "name_patterns": ["^HiDock H1"],
+      "name_patterns": [
+        "^HiDock H1"
+      ],
       "mfg_company_ids": [],
       "source": "https://www.hidock.com/blogs/user-guide/hidock-h1-setup-guide ; https://fccid.io/2AXGWH10E (desktop dock; Classic BT speakerphone pairing name, not a BLE adv; recordings offload over USB)"
     },
@@ -660,9 +766,13 @@
       "audio_path": "live_ble_notify",
       "scope": "in_scope",
       "confirmed": true,
-      "service_uuids_128": ["4fafc201-1fb5-459e-8fcc-c5c9c331914b"],
+      "service_uuids_128": [
+        "4fafc201-1fb5-459e-8fcc-c5c9c331914b"
+      ],
       "service_uuids_16": [],
-      "name_patterns": ["(?i)^esp32"],
+      "name_patterns": [
+        "(?i)^esp32"
+      ],
       "mfg_company_ids": [],
       "source": "https://docs.espressif.com/projects/arduino-esp32/en/latest/libraries/ble.html (copy-paste sample service, never bonded; reused across cheap AI-pendant clones)"
     },
@@ -673,11 +783,370 @@
       "audio_path": "live_ble_notify",
       "scope": "in_scope",
       "confirmed": true,
-      "service_uuids_128": ["6e400001-b5a3-f393-e0a9-e50e24dcca9e"],
+      "service_uuids_128": [
+        "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
+      ],
       "service_uuids_16": [],
-      "name_patterns": ["(?i)^nordic_uart"],
+      "name_patterns": [
+        "(?i)^nordic_uart"
+      ],
       "mfg_company_ids": [],
       "source": "https://developer.nordicsemi.com/nRF_Connect_SDK/doc/2.1.4/nrf/libraries/bluetooth_services/services/nus.html (Nordic UART Service; default name Nordic_UART; unbonded on cheap gear). Also used by reSpeaker, Monocle, Even G1."
+    },
+    {
+      "name": "Wizpr Ring",
+      "vendor": "VTouch (vtouchio)",
+      "category": "ring",
+      "audio_path": "live_ble_notify",
+      "scope": "in_scope",
+      "confirmed": true,
+      "service_uuids_128": [
+        "00000000-dc2e-4362-93d3-df429eb3ad10"
+      ],
+      "service_uuids_16": [],
+      "name_patterns": [
+        "(?i)^wizpr ring"
+      ],
+      "mfg_company_ids": [],
+      "source": "https://github.com/vtouchio/wizpr-ring-sdk (official Rust SDK: crates/wizpr-ring-core/src/constants.rs SERVICE 00000000-dc2e-4362-93d3-df429eb3ad10 + AUDIO/TRANSFER/OPERATION chars; crates/wizpr-ring/src/scanner.rs matches advertised service UUID OR local name 'WIZPR RING'; streams 16kHz PCM mic over BLE)"
+    },
+    {
+      "name": "Mentra Live",
+      "vendor": "Mentra (MentraOS)",
+      "category": "glasses",
+      "audio_path": "live_ble_notify",
+      "scope": "in_scope",
+      "confirmed": true,
+      "service_uuids_128": [
+        "00004860-0000-1000-8000-00805f9b34fb"
+      ],
+      "service_uuids_16": [],
+      "name_patterns": [
+        "^Xy_A$",
+        "^XyBLE_",
+        "(?i)^mentra_live"
+      ],
+      "mfg_company_ids": [],
+      "source": "https://github.com/Mentra-Community/MentraOS mobile/modules/bluetooth-sdk/ios/Source/internal/ConnectedDeviceMatcher.swift (case .mentraLive: name=='Xy_A' || hasPrefix 'XyBLE_' || lowercased hasPrefix 'mentra_live'; shared scan-filter service UUID 00004860-...). Camera+mic glasses, BLE mic/speaker audio."
+    },
+    {
+      "name": "Mentra Nex (Mentra Display)",
+      "vendor": "Mentra (MentraOS)",
+      "category": "glasses",
+      "audio_path": "unknown",
+      "scope": "in_scope",
+      "confirmed": true,
+      "service_uuids_128": [
+        "00004860-0000-1000-8000-00805f9b34fb"
+      ],
+      "service_uuids_16": [],
+      "name_patterns": [
+        "^Nex1-",
+        "^MENTRA_DISPLAY_"
+      ],
+      "mfg_company_ids": [],
+      "source": "https://github.com/Mentra-Community/MentraOS mobile/modules/bluetooth-sdk/ios/Source/internal/ConnectedDeviceMatcher.swift (case .mentraNex: hasPrefix 'Nex1-' || 'MENTRA_DISPLAY_'; shared scan-filter service UUID 00004860-...)"
+    },
+    {
+      "name": "EyeVue E09 (generic AI camera-glasses ODM)",
+      "vendor": "EyeVue / JieLi-based ODM (rebranded under many names)",
+      "category": "glasses",
+      "audio_path": "live_ble_notify",
+      "scope": "in_scope",
+      "confirmed": true,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [
+        "E09",
+        "(?i)eyevue"
+      ],
+      "mfg_company_ids": [],
+      "source": "https://github.com/sctg-development/ai-smart-glasses-e09-reverse (real sniff: scans by advertised name substring 'E09'; mic audio as Opus over BLE notifications, cmd 0x46 APP_RECEIVE_VOICE_DATA, OpusDecoder 16kHz mono). Service UUID 0000aa12-0000-1000-8000-00805f9b34fb exists (github.com/FerSaiyan/Alternative-HeyCyan-App-and-SDK EYEVUE_SERVICE_UUID) but is GATT/probe-discovered, not proven advertised, so the advert matcher is the name 'E09'."
+    },
+    {
+      "name": "Meizu MYVU / StarV Air",
+      "vendor": "Meizu (Hubei Yuan Times Technology)",
+      "category": "glasses",
+      "audio_path": "unknown",
+      "scope": "unknown",
+      "confirmed": true,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [
+        "0x0BD1"
+      ],
+      "source": "https://github.com/FerSaiyan/Alternative-HeyCyan-App-and-SDK (real 2026 capture: advert manufacturer company 0x0BD1 = 'Hubei Yuan Times Technology Co., Ltd.', confirmed in Bluetooth SIG company_identifiers.yaml; Meizu's glasses subsidiary). A scan-response field under company 0x0BD2 carries ASCII 'MYVU XXXX', but 0x0BD2 = IDEC per the SIG list, so only the 'MYVU' text is discriminating there; the reliable matcher is company 0x0BD1."
+    },
+    {
+      "name": "MemoMind One",
+      "vendor": "MemoMind (manufacturer unverified; model H001Y)",
+      "category": "glasses",
+      "audio_path": "bt_classic_audio",
+      "scope": "unknown",
+      "confirmed": true,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [
+        "(?i)^memomind"
+      ],
+      "mfg_company_ids": [],
+      "source": "https://github.com/FerSaiyan/Alternative-HeyCyan-App-and-SDK (isMemoMindName matches advertised name containing 'memomind'; units advertise 'MemoMind One ...', model H001Y). Camera-free triple-mic AI recorder glasses; connects over Classic SPP 00007033 / iAP2-MFi, and registers GATT service fb349b5f-8000-0080-0010-002020000000 only after connect (GATT-only, not advertised). 'XGIMI' attribution is unconfirmed by the source."
+    },
+    {
+      "name": "Owl (OwlAIProject) wearable client",
+      "vendor": "OwlAIProject (open source)",
+      "category": "pendant",
+      "audio_path": "live_ble_notify",
+      "scope": "in_scope",
+      "confirmed": true,
+      "service_uuids_128": [
+        "03d5d5c4-a86c-11ee-9d89-8f2089a49e7e"
+      ],
+      "service_uuids_16": [],
+      "name_patterns": [
+        "(?i)^xiao_esp32s3_sense$"
+      ],
+      "mfg_company_ids": [],
+      "source": "https://github.com/OwlAIProject/Owl clients/xiao-esp32s3-sense/firmware/src/main.cpp (ServiceID 03d5d5c4-a86c-11ee-9d89-8f2089a49e7e; BLEDevice::init('xiao_esp32s3_sense'); advertising->addServiceUUID). Same 128-bit service as the catalogued Bee; the UUID was minted in Owl's dev timeframe (Jan 2024), so Bee most plausibly reused Owl's reference firmware."
+    },
+    {
+      "name": "SoniCloud AI recorder family (CB08 / QS668 / pnote)",
+      "vendor": "SoniCloud / 声云 (SonicloudTech; white-label across JieLi/Bluetrum/Actions/Beken)",
+      "category": "recorder",
+      "audio_path": "live_ble_notify",
+      "scope": "in_scope",
+      "confirmed": true,
+      "service_uuids_128": [
+        "0000ae20-0000-1000-8000-00805f9b34fb"
+      ],
+      "service_uuids_16": [
+        "0xAE20"
+      ],
+      "name_patterns": [
+        "(?i)qs668",
+        "(?i)cb08"
+      ],
+      "mfg_company_ids": [],
+      "source": "https://github.com/SonicloudTech/sonicloud_opensdk (protocol doc: real CB08 packet capture shows advert service 0xAE20; AE21 write, AE22 notify 16kHz Opus audio, AE23 keys; pnote-flutter-sdk BleUuids.service 0000ae20-...; one SDK/app abstracts per-chipset UUIDs across JieLi/Bluetrum/Actions/Beken recorder cards and pens)"
+    },
+    {
+      "name": "ESP-IDF Bluedroid gatt_server demo (copy-paste base)",
+      "vendor": "Espressif sample firmware (reused unchanged by cheap recorders)",
+      "category": "module",
+      "audio_path": "unknown",
+      "scope": "in_scope",
+      "confirmed": true,
+      "service_uuids_128": [
+        "000000ff-0000-1000-8000-00805f9b34fb",
+        "000000ee-0000-1000-8000-00805f9b34fb"
+      ],
+      "service_uuids_16": [
+        "0x00FF",
+        "0x00EE"
+      ],
+      "name_patterns": [
+        "(?i)^esp_gatts_demo$"
+      ],
+      "mfg_company_ids": [],
+      "source": "https://github.com/espressif/esp-idf examples/bluetooth/bluedroid/ble/gatt_server/main/gatts_demo.c (GATTS_SERVICE_UUID_TEST_A 0x00FF, TEST_B 0x00EE; adv_service_uuid128[] carries both as 128-bit base UUIDs; test_device_name 'ESP_GATTS_DEMO'). Unmodified sample service, never bonded."
+    },
+    {
+      "name": "ESP-IDF ble_spp_server demo (serial-over-BLE base)",
+      "vendor": "Espressif SPP sample firmware (reused by passthrough recorders)",
+      "category": "module",
+      "audio_path": "serial_passthrough",
+      "scope": "in_scope",
+      "confirmed": true,
+      "service_uuids_128": [],
+      "service_uuids_16": [
+        "0xABF0"
+      ],
+      "name_patterns": [
+        "(?i)^esp_spp_server$"
+      ],
+      "mfg_company_ids": [],
+      "source": "https://github.com/espressif/esp-idf examples/bluetooth/bluedroid/ble/ble_spp_server/main/ble_spp_server_demo.c (spp_service_uuid 0xABF0 advertised via spp_adv_data 16SRV_CMPL; chars ABF1 recv, ABF2 notify, ABF3/ABF4 cmd, ABF5 heartbeat; device_name 'ESP_SPP_SERVER')"
+    },
+    {
+      "name": "Apache NimBLE bleprph sample (reused base)",
+      "vendor": "Apache Mynewt / ESP-IDF NimBLE sample",
+      "category": "module",
+      "audio_path": "unknown",
+      "scope": "in_scope",
+      "confirmed": true,
+      "service_uuids_128": [],
+      "service_uuids_16": [
+        "0x1811"
+      ],
+      "name_patterns": [
+        "(?i)^nimble-bleprph$",
+        "(?i)^nimble$"
+      ],
+      "mfg_company_ids": [],
+      "source": "https://github.com/espressif/esp-idf examples/bluetooth/nimble/bleprph/main/main.c (device_name 'nimble-bleprph'; bleprph_advertise sets name + uuids16 0x1811 only; the custom 128-bit 59462f12-... is GATT-only, NOT advertised; Mynewt default name 'nimble')"
+    },
+    {
+      "name": "HM-10 / DX-BT24 / JDY-16 / JDY-08 class BLE serial module",
+      "vendor": "DX Smart, JieLi/TI CC2541 clones (sold under many names)",
+      "category": "module",
+      "audio_path": "serial_passthrough",
+      "scope": "in_scope",
+      "confirmed": true,
+      "service_uuids_128": [],
+      "service_uuids_16": [
+        "0xFFE0"
+      ],
+      "name_patterns": [
+        "^BT24$",
+        "^HMSoft$",
+        "^JDY-"
+      ],
+      "mfg_company_ids": [],
+      "source": "https://manuals.plus/shen-zhen-dx-smart-technology/dx-bt24-bluetooth-module-manual (Service FFE0, Notify/Write FFE1, Write FFE2, default name BT24); HM-10 (DSD TECH datasheet) default name HMSoft; JDY-16/JDY-08/AT-09/HC-08/CC41-A share 0xFFE0/0xFFE1"
+    },
+    {
+      "name": "SwitchBot AI MindClip",
+      "vendor": "SwitchBot (Wonderlabs)",
+      "category": "clip",
+      "audio_path": "file_sync_ble",
+      "scope": "unknown",
+      "confirmed": false,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [],
+      "source": "https://uk.switch-bot.com/products/switchbot-ai-mindclip (clip-on 16.8g, BLE+WiFi); jetstream.blog app teardown 'Bluetooth Transfer 2.0' (audio over BLE in AAC chunks during recording, reconciled with CRC+MD5 on stop; no UUID/name disclosed)"
+    },
+    {
+      "name": "Memoket Gem",
+      "vendor": "Memoket",
+      "category": "pendant",
+      "audio_path": "file_sync_ble",
+      "scope": "unknown",
+      "confirmed": false,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [],
+      "source": "ifa-berlin.com/exhibitors/memoket ; producthunt.com/products/memoket-gem (11g, pendant/pin-clip/wristband; one-press record; companion app; BLE presumed, no FCC/APK/UUID located)"
+    },
+    {
+      "name": "Vocci Ring",
+      "vendor": "Vocci",
+      "category": "ring",
+      "audio_path": "file_sync_ble",
+      "scope": "unknown",
+      "confirmed": false,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [],
+      "source": "engadget.com/wearables/voccis-ai-note-taking-ring (double-tap records offline, transcript synced to app over Bluetooth; BT LE 5.4; no FCC/APK/SDK or advertised signature located)"
+    },
+    {
+      "name": "Xiaomi AI Glasses",
+      "vendor": "Xiaomi",
+      "category": "glasses",
+      "audio_path": "bt_classic_audio",
+      "scope": "out_bonded",
+      "confirmed": false,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [],
+      "source": "mi.com/global/support/faq/details/KA-652551 (open-ear mic, recording only in Xiaomi Glasses App, BT 5.2/5.4, no Google Fast Pair); audio profile (A2DP/HFP vs BLE) not confirmed; pairing name 'Xiaomi Smart Audio Glasses' is a Classic name, not a verified BLE advert"
+    },
+    {
+      "name": "FFF0-family BLE serial module (TI SimpleBLEPeripheral / Feasycom lineage)",
+      "vendor": "Various (TI CC254x SimpleProfile derivatives, Feasycom)",
+      "category": "module",
+      "audio_path": "serial_passthrough",
+      "scope": "in_scope",
+      "confirmed": false,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [],
+      "source": "search-level only (not yet read from datasheet/source): Feasycom FSC-BT default Service FFF0/Notify FFF1/Write FFF2; JDY-08 AT+SVRUU can set 0xFFF0; TI SimpleBLEPeripheral SIMPLEPROFILE_SERV_UUID 0xFFF0 upstream. Left unconfirmed and signature empty pending a primary datasheet read."
+    },
+    {
+      "name": "Notta Memo",
+      "vendor": "Notta PTE. LTD.",
+      "category": "card",
+      "audio_path": "file_sync_ble",
+      "scope": "unknown",
+      "confirmed": false,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [],
+      "source": "https://fccid.io/2BOOZ-NOTTA ('AI Voice Recorder' model NOTTA, DTS 2402-2480 BLE band) + Notta app user guide (app-only pairing; offline recordings upload over WiFi or Bluetooth); com.notta.app APK teardown not obtained"
+    },
+    {
+      "name": "Notta Memo Pro",
+      "vendor": "Notta PTE. LTD.",
+      "category": "card",
+      "audio_path": "wifi_or_cloud",
+      "scope": "unknown",
+      "confirmed": false,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [],
+      "source": "https://fccid.io/2BOOZNMP01A (distinct FCC grant) + TechNode (color display, USB-C, automatic WiFi sync); whether a phone-facing BLE link remains is unconfirmed"
+    },
+    {
+      "name": "Sogou Smart Recorder C1 (搜狗录音笔 C1)",
+      "vendor": "Sogou / Tencent",
+      "category": "recorder",
+      "audio_path": "file_sync_ble",
+      "scope": "in_scope",
+      "confirmed": false,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [],
+      "source": "Nordic Semiconductor news (C1 uses nRF52810 for a BLE link to a BT4.0+ phone, wirelessly transfers recordings to the 'Sogou Recorder' app); no UUID/name published. (Standalone Sogou S1 is a different Unisoc 4G/WiFi class.)"
+    },
+    {
+      "name": "Vobot V05E (Magnetic AI Voice Recorder)",
+      "vendor": "Vobot",
+      "category": "card",
+      "audio_path": "unknown",
+      "scope": "unknown",
+      "confirmed": false,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [],
+      "source": "sync-sign.com retailer page (card-sized, magnetic + NFC, transfers to 'Vobot Recorder' app over Bluetooth or WiFi); 'Bluetooth' not specified as BLE (may be Classic); no FCC firmly tied"
+    },
+    {
+      "name": "Shenzhen E-Ran 'AI recorder' (model A1)",
+      "vendor": "Shenzhen E-Ran Technology Co., Ltd. (ODM)",
+      "category": "recorder",
+      "audio_path": "unknown",
+      "scope": "unknown",
+      "confirmed": false,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [],
+      "source": "https://fccid.io/2A8NVA1 ('AI recorder' model A1; exhibit 'Test Report BLE'; DTS 2402-2480); BLE radio present, audio-over-BLE not shown; likely an ODM platform behind rebadged recorders"
+    },
+    {
+      "name": "iFLYTEK Smart Recorder SR series (SR702 / SR502 / SR302 Pro)",
+      "vendor": "iFLYTEK / 科大讯飞",
+      "category": "recorder",
+      "audio_path": "usb_sync",
+      "scope": "unknown",
+      "confirmed": false,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [],
+      "source": "iFLYTEK support/manuals (standalone Android touchscreen recorders; primary export USB->PC; Pro uploads to cloud; iOS 'SMART REC' app claims Bluetooth sync but does not name these models). Distinct from catalogued iFLYTEK P1/P1 Pro"
     }
   ]
 }
