@@ -14,6 +14,13 @@
   .dev { border:1px solid var(--rule,#ddd); border-radius:10px; padding:12px 14px; transition:border-color .2s, box-shadow .2s, background .2s, opacity .2s, filter .2s; }
   .dev.held { border-color:#b00020; border-width:2px; box-shadow:0 0 0 3px #b0002022; background:#b0002008; }
   .dev.unavailable { opacity:.55; filter:grayscale(.5); pointer-events:none; }
+  /* Held control panel: a FIXED grid so a button never moves when its own label
+     changes width (e.g. "Buzz it" -> "Buzzing (tap to stop)"). Stops the next tap
+     from landing on the wrong control after a toggle reflows the row. */
+  .dev-actions.held-grid { display:grid !important; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; align-items:stretch; }
+  .dev-actions.held-grid > button, .dev-actions.held-grid > .txt { width:100%; min-height:44px; box-sizing:border-box; }
+  .dev-actions.held-grid > .sy-release { grid-column:1 / -1; }
+  @media (max-width:560px){ .dev-actions.held-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
   .dev-top { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
   .dev-name { font-weight:700; font-size:1.05rem; }
   .dev-addr { font-family:ui-monospace,Menlo,monospace; font-size:.8rem; opacity:.7; }
@@ -23,6 +30,12 @@
   .rssi-num { font-family:ui-monospace,Menlo,monospace; font-weight:700; }
   .scope-in { color:#b00; } .scope-out { color:#777; }
   .warmcold { font-weight:700; }
+  .arm { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:.9rem; padding:8px 12px;
+         border:1px dashed var(--pink-deep,#b00020); border-radius:8px; cursor:pointer; user-select:none; }
+  .arm input { width:18px; height:18px; accent-color:var(--pink-deep,#b00020); cursor:pointer; }
+  .arm.on { border-style:solid; background:#b0002008; }
+  .arm.flash { background:#b0002028; border-color:#e0004a; }
+  .btn.sy-attack:disabled { opacity:.4; cursor:not-allowed; }
 </style>
 </head>
 <body>
@@ -78,6 +91,7 @@
       <span id="sy-connState" class="pill bad">not connected</span>
       <span id="sy-mode" class="pill good">scanning</span>
     </div>
+    <label class="arm" for="sy-arm"><input type="checkbox" id="sy-arm"> <span>I own these devices and am authorised to test them. <b>Arm the attack controls.</b></span></label>
     <div class="hint">Pick <b>bugged-sentry</b> in the browser dialog. Desktop Chrome/Edge, or Chrome on Android. Needs a flashed bugged-out-sentry board in range.</div>
   </div>
   <div class="dash span">
