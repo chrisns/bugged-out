@@ -43,7 +43,9 @@ The same firmware is device-agnostic: it occupies whatever unencrypted wearable 
 
 ## The devices
 
-The verdicts here are the browser tool's view, taken from the Omi app's own connector code. A fuller, source-by-source assessment of each device, including which ones encrypt or bond and so cannot be touched, and which remain genuinely unverified, is in [`takeover-poc/docs-evidence/cross-device-ble-evidence.md`](takeover-poc/docs-evidence/cross-device-ble-evidence.md). In short: Omi is confirmed open from its firmware; Plaud and Limitless are genuine encrypted or bonded ceilings; Fieldy and Bee publish nothing at the protocol level and so stay unproven without a physical scan.
+The verdicts here are the browser tool's view, taken from the Omi app's own connector code. A fuller, source-by-source assessment of each device, including which ones encrypt or bond and so cannot be touched, and which remain genuinely unverified, is in [`takeover-poc/docs-evidence/`](takeover-poc/docs-evidence/) (two parts). In short: Omi and OpenGlass are confirmed open from their firmware, the same unbonded service, and OpenGlass streams camera images over it too; Plaud and Limitless are genuine encrypted or bonded ceilings; Humane and Rabbit are out for a duller reason (standalone devices with no phone link at all); and several others publish nothing at the protocol level, so stay unproven without a physical scan.
+
+This is not a niche mistake. Missing authentication on a BLE GATT has assigned CVEs in shipping consumer audio hardware: the 2025 Airoha flaws (CVE-2025-20700, "missing authentication for GATT services") span 29 devices across ten vendors, letting a peer in range hijack the link and listen. Same failure class, different corner of the market.
 
 | Device | Service UUID | Codec | Bonds? |
 |---|---|---|---|
