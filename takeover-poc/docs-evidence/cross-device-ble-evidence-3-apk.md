@@ -24,7 +24,7 @@ each app's decompiled tree.
 | Fieldy / Compass (`com.compasswearable`) | React Native (Hermes) | react-native-ble-manager | Yes (custom `82a48422-...` service + battery + ESP32 sample UUID) | No bonding/encryption found; cannot be fully excluded under Hermes | Inconclusive (one CryptoJS ref, not tied to audio) | Live notify (Opus, realtime waveform) | In scope (open GATT) | Medium |
 | Deepting / iFLYTEK P1 (`com.deeptingai.android`) | Native Android (Kotlin/Java) | `android.bluetooth.*` direct | Yes (custom `001120a0-...` service, chars a2/a3/a4) | No, open GATT: `connectGatt(..., TRANSPORT_LE)`, no bond calls at all | No crypto in the BLE path (AES/RSA is networking/Wi-Fi) | Live notify (Opus 16k mono) | In scope (open GATT) | High |
 | Senstone (`com.senstone`) | Native Android (Kotlin/Java) | RxAndroidBle2 (Polidea) | Yes (TI `F000AFC1/AFC2/AFC3` service + TI OAD) | No bonding: RxBleConnection, no bond APIs | Yes: audio packets AES-ECB, key fetched over the same BLE link | Notify stream of recorded clips (start/end metadata) | In scope for the link; payload AES-ECB (key recoverable over BLE) | High |
-| Bee (`com.bee.android`) | Not obtained | n/a | n/a | n/a | n/a | n/a | Unknown: APK not downloadable | n/a |
+| Bee (`com.bee.android`) | React Native (Hermes) + native/dex | Nordic Android-BLE-Library | Yes (service `03D5D5C4-...`, control `05e1f93c-...`, audio `b189a505-...`) | Yes: bonds the link (`createBond`) + CompanionDeviceManager | Yes: AES-CTR, 16-byte key + per-session nonce, on the audio | Live notify (Opus/AAC) | Out of scope (bonded link and encrypted payload) | High |
 
 "In scope" means an unencrypted, un-bonded GATT that is man-in-the-middle-able under the part 1
 threat model. App-layer payload crypto is a separate layer from BLE bonding and is noted separately.
@@ -198,29 +198,67 @@ the work for an attacker but does not rely on BLE bonding and the key is recover
 
 ---
 
-## 4. Bee (`com.bee.android`), not resolved
+## 4. Bee (`com.bee.android`), resolved: the secure outlier
 
-I could not obtain the APK for static analysis. `apkeep` lists the package on APKPure but returns an
-empty version and no file, and the app is absent from F-Droid and offers no historical versions on
-Huawei AppGallery (all checked 2026-12-08). Without the binary there is no companion-app evidence to
-add, so Bee stays at part 1's "unknown / insufficient evidence". It would need a Google Play
-credentialed pull or a device-side APK extraction, neither of which is a static web download.
+The APK was not downloadable from any static web source (`apkeep` returned an empty APKPure version,
+and it is absent from F-Droid and Huawei AppGallery), so it was supplied directly (the shipped
+`Bee+AI_1.0.3` XAPK) and decompiled statically like the others. The result flips the earlier
+"unknown": Bee is the most secure device in this whole survey, out of scope on two independent counts.
+
+**Framework.** React Native with a Hermes bundle, but the BLE logic is in native and dex code (the
+app uses Nitro modules, including `libNitroBeeBackgroundCrypto.so`, and the Nordic
+Android-BLE-Library `no.nordicsemi.android.ble`). The device is a Nordic nRF part, confirmed by the
+Nordic DFU service UUIDs (`9a04f079-...`, `edef8ba9-...`) in the dex.
+
+**GATT** (`com/bee/background/protocols/BeeProtocolKt.java`):
+
+```
+SERVICE_ID              = 03D5D5C4-A86C-11EE-9D89-8F2089A49E7E
+CONTROL_CHARACTERISTIC  = 05e1f93c-d8d0-5ed8-dd88-379e4c1a3e3e
+AUDIO_CHARACTERISTIC    = b189a505-a86c-11ee-a5fb-8f2089a49e7e
+```
+
+with the standard CCC descriptor `00002902-...`. Codec is Opus or AAC (`CodecType` enum), with ADTS
+framing and a Silero VAD model for voice-energy.
+
+**The decisive question, and here it answers the other way: the link is bonded.** Unlike the three
+apps above, Bee's own code drives LE bonding. `com/bee/background/PairingGattAttempt.java` calls
+`bluetoothDevice.createBond()` (lines 232 and 366), registers a `BOND_STATE_CHANGED` receiver and
+tracks the bond through to completion, and a `PairingManager` emits "BT Pairing Started" / "BT
+Pairing Failed" analytics keyed on bond state. It also uses Android's CompanionDeviceManager
+(`CompanionPresenceAssociationManager`) for device association and presence. A bonded link is
+encrypted with LE Secure Connections keys the relay does not hold.
+
+**And the payload is encrypted on top.** `com/bee/background/protocols/PacketDecryptor.java` runs
+`AES/CTR/NoPadding` with a 16-byte key and a per-session nonce (plus a sequence counter), and the
+audio path is explicitly decrypt-then-decode: `BeeProtocolAudioMessagePlugin.onAudioMessage(...
+decryptPacket ...)` feeds `AudioMessageDecoder.processPacket(byte[] decryptedMessage, ...)`. This is
+proper per-session stream encryption, materially stronger than Senstone's AES-ECB with a
+key-over-the-link.
+
+**Verdict: out of scope (bonded link and app-layer encrypted payload). Confidence: high.** A
+GATT-proxy relay sitting on this link gets bonded, AES-CTR-encrypted traffic it can neither read nor
+usefully inject. Bee is the one device here, and the only Amazon-owned one, that did both the link
+and the payload the secure way.
 
 ---
 
 ## Bottom line
 
-The teardown resolves two of part 1's unknowns and strengthens a third. Deepting (iFLYTEK P1) is an
-open-GATT, plaintext Opus notify stream, confirmed in readable native code, and is clearly in scope.
-Fieldy reads as the same open-GATT live-audio class, but it is React Native compiled to Hermes, so I
-cannot prove bonding is absent and I hold it at medium confidence rather than high. Senstone's BLE
-link is also open and un-bonded, but its audio payload is AES-ECB encrypted with a key fetched over
-that same open link, so the link is man-in-the-middle-able while the payload needs the sniffed key to
-decode. Bee remains unresolved because its APK is not downloadable from any static source.
+The teardown resolves all four of part 1's holdouts. Deepting (iFLYTEK P1) is an open-GATT, plaintext
+Opus notify stream, confirmed in readable native code, and is clearly in scope. Fieldy reads as the
+same open-GATT live-audio class, but it is React Native compiled to Hermes, so I cannot prove bonding
+is absent and I hold it at medium confidence rather than high. Senstone's BLE link is also open and
+un-bonded, but its audio payload is AES-ECB encrypted with a key fetched over that same open link, so
+the link is man-in-the-middle-able while the payload needs the sniffed key to decode. Bee is the
+exception that proves the point: it bonds the link and encrypts the audio with per-session AES-CTR, so
+it is out of scope entirely.
 
-Across the three apps I could read, every one connects to an open, un-bonded GATT and none drives LE
-Secure Connections pairing or bonding. That is further evidence for part 1's thesis that unencrypted,
-no-bonding BLE GATT is the default design for this product class rather than a single vendor's
-mistake. The only variation is whether a vendor bolts application-layer crypto on top (Senstone does,
-weakly; Deepting and Fieldy do not appear to on the BLE path), and that choice is independent of the
-missing BLE bonding that the part 1 attack actually turns on.
+Three of the four apps connect to an open, un-bonded GATT and do not drive LE Secure Connections,
+further evidence for part 1's thesis that no-bonding BLE GATT is the default for this class rather than
+one vendor's slip. The variation is at two layers: whether the vendor bonds the link at all (only Bee
+does), and whether they bolt application-layer crypto on top (Bee with strong per-session AES-CTR,
+Senstone weakly with AES-ECB, Deepting and Fieldy not on the BLE path). Those choices track resources
+and sophistication: the open, un-bonded devices are the smaller and open-source-derived makers, while
+the one that did both layers properly is the Amazon-owned device. The missing BLE bonding is what the
+part 1 attack turns on, and it is absent everywhere except Bee.
