@@ -268,14 +268,26 @@ static bool holding_same(const bt_addr_le_t *t)
 	return tgt_conn && tgt_act == ACT_HOLD && t->type == tgt_addr.type &&
 	       !memcmp(t->a.val, tgt_addr.a.val, 6);
 }
+/* Latching buzz: while on, pulse the held device once every 5s (the standing
+ * one-pulse-per-5000ms rule; never a continuous drive) until toggled off, released,
+ * or disconnected. */
+static bool buzz_latch;
+static void buzz_loop_handler(struct k_work *work);
+static K_WORK_DELAYABLE_DEFINE(buzz_loop_work, buzz_loop_handler);
+static void buzz_latch_stop(void) { buzz_latch = false; k_work_cancel_delayable(&buzz_loop_work); }
 
 static void dispatch_cmd(const uint8_t *p, uint16_t len)
 {
 	if (len < 1) return;
-	if (p[0] == 0x01 && len >= 8) {            /* buzz: over the held link, or occupy->buzz->release */
+	if (p[0] == 0x01 && len >= 8) {            /* buzz: [..][mode] 0=one pulse, 1=latch on, 2=latch off */
 		bt_addr_le_t t = {0}; t.type = p[1]; memcpy(t.a.val, &p[2], 6);
-		if (holding_same(&t)) { LOG_INF("command: BUZZ held target"); held_write_do(ACT_BUZZ); }
-		else { LOG_INF("command: BUZZ target"); cmd_target(&t, ACT_BUZZ); }
+		uint8_t mode = (len >= 9) ? p[8] : 0;
+		if (mode == 2) { LOG_INF("command: BUZZ latch off"); buzz_latch_stop(); }
+		else if (holding_same(&t)) {
+			if (mode == 1) { LOG_INF("command: BUZZ latch on (held)"); buzz_latch = true;
+					 held_write_do(ACT_BUZZ); k_work_schedule(&buzz_loop_work, K_MSEC(5000)); }
+			else { LOG_INF("command: BUZZ held target"); held_write_do(ACT_BUZZ); }
+		} else { LOG_INF("command: BUZZ target"); cmd_target(&t, ACT_BUZZ); }
 	} else if (p[0] == 0x03 && len >= 8) {     /* takeover: occupy and HOLD (off-air to others) */
 		bt_addr_le_t t = {0}; t.type = p[1]; memcpy(t.a.val, &p[2], 6);
 		LOG_INF("command: TAKEOVER (hold) target");
@@ -461,6 +473,15 @@ static void held_write_do(enum tgt_action which)
 	if (bt_gatt_discover(tgt_conn, &hdisc)) { LOG_WRN("held write: discover failed"); hold_write = false; }
 }
 
+/* Latching-buzz tick: pulse the held device, then reschedule in 5s. */
+static void buzz_loop_handler(struct k_work *work)
+{
+	ARG_UNUSED(work);
+	if (!buzz_latch || !tgt_conn || tgt_act != ACT_HOLD) { buzz_latch = false; return; }
+	held_write_do(ACT_BUZZ);
+	k_work_schedule(&buzz_loop_work, K_MSEC(5000));
+}
+
 /* Discovery for a one-shot write (buzz or control) must wait for the link to
  * settle; discovering inline in connected() races the GATT/PHY bring-up and
  * intermittently returns "not found" (seen live: first write succeeded, repeats
@@ -506,6 +527,7 @@ static void cmd_target(const bt_addr_le_t *addr, enum tgt_action act)
 
 static void cmd_release(void)
 {
+	buzz_latch_stop();
 	if (tgt_conn) {
 		LOG_INF("releasing held target");
 		bt_conn_disconnect(tgt_conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
@@ -955,6 +977,7 @@ static void disconnected(struct bt_conn *conn, uint8_t reason)
 	if (conn == tgt_conn) {
 		LOG_INF("released target (%u); resume scanning", reason);
 		bt_conn_unref(tgt_conn); tgt_conn = NULL; tgt_act = ACT_NONE;
+		buzz_latch_stop();
 		/* tear down any MITM: stop the clone advert + unregister the mirror */
 		k_work_cancel_delayable(&tgt_disc_work);
 		k_work_cancel_delayable(&mitm_disc_work);
@@ -1092,6 +1115,12 @@ static void usb_cmd_line(char *ln)
 	else if (c == 'm') usb_target(idx, 0x05);
 	else if (c == 't') usb_target(idx, 0x03);
 	else if (c == 'b') usb_target(idx, 0x01);
+	else if (c == 'z') {   /* buzz latch ON over the currently-held target */
+		if (tgt_conn) { uint8_t cmd[9] = {0x01, tgt_addr.type};
+			memcpy(&cmd[2], tgt_addr.a.val, 6); cmd[8] = 1; dispatch_cmd(cmd, 9);
+			printk("usb: buzz latch on\n"); } else printk("usb: take over first (t N)\n");
+	}
+	else if (c == 'x') { uint8_t cmd[9] = {0x01,0,0,0,0,0,0,0,2}; dispatch_cmd(cmd, 9); printk("usb: buzz latch off\n"); }
 	else if (c == 'F') usb_ctrl(idx, 0x11, 0x00);   /* flash/LED target index (ledDim full) */
 	else if (c == 'G') usb_ctrl(idx, 0x11, 0x32);   /* restore ledDim default */
 	else if (c == 'M') usb_ctrl(idx, 0x15, 0x01);   /* mute target index */

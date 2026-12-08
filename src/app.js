@@ -39,9 +39,9 @@ function setConn(t, ok) { const p = $('connState'); p.textContent = t; p.classNa
     const name = `<span class="nm">${esc(p.label)}</span>${live ? ' <span class="tag-live">live</span>' : ''}<span class="form">${esc(p.form || '')}</span>`;
     const src = [p.src ? `<a href="${esc(p.src)}" target="_blank" rel="noopener">${live ? 'connector' : 'source'}</a>` : '',
       p.vendor ? `<a href="${esc(p.vendor)}" target="_blank" rel="noopener">${live ? 'vendor' : 'ref'}</a>` : ''].filter(Boolean).join(' &middot; ') || '-';
-    tr.innerHTML = `<td class="imgcell">${img}</td><td>${name}</td><td class="mono">${esc(p.service)}</td>`
-      + `<td>${esc(p.codec)}</td><td>${pill(p.detectable)}</td><td>${pill(p.audioExposed)}</td>`
-      + `<td style="max-width:300px">${esc(p.exposure)}</td><td>${src}</td>`;
+    tr.innerHTML = `<td class="imgcell">${img}</td><td data-label="Device">${name}</td><td class="mono" data-label="Signature">${esc(p.service)}</td>`
+      + `<td data-label="Codec">${esc(p.codec)}</td><td data-label="Detectable">${pill(p.detectable)}</td><td data-label="Audio">${pill(p.audioExposed)}</td>`
+      + `<td style="max-width:300px" data-label="Notes">${esc(p.exposure)}</td><td data-label="Source">${src}</td>`;
     b.appendChild(tr);
   };
   const setStat = (id, v) => { const e = $(id); if (e) e.textContent = v; };

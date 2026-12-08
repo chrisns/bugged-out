@@ -9,9 +9,11 @@ const STA = "b0dd1e55-0004-4b7a-9c3e-0f1a2b3c4d5e";
 
 const $ = (id) => document.getElementById(id);
 const devs = new Map();           // addr -> record
+const cards = new Map();          // addr -> { el, refs, stateKey } so we update in place, never rebuild mid-click
 let server = null, cmdChar = null;
 let targetMac = null;             // MAC of the device the board currently holds, or null
 let targetMode = "scan";          // scan | held | mitm | buzz (from the status channel)
+let buzzLatched = false;          // UI latch for continuous buzz on the held device
 
 // Bare MAC from an address string (drops the " (random)"/" (public)" suffix), upper-cased.
 function macOf(s){ const m = (s||"").match(/([0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5})/); return m ? m[1].toUpperCase() : null; }
@@ -44,6 +46,61 @@ function setBoardClock(){
     .catch(err=>log("clock set failed: "+err));
 }
 
+// Build a card skeleton once; render() then updates its parts in place so that a
+// detection arriving mid-click never destroys the button under the cursor.
+function createCard(){
+  const el = document.createElement("div"); el.className = "dev";
+  el.innerHTML = `
+    <div class="dev-top">
+      <span class="dev-name"></span>
+      <span class="pill bad badge" style="background:#b00020;color:#fff;display:none"></span>
+      <span class="pill scope"></span>
+      <span class="dev-addr"></span>
+    </div>
+    <div class="meter-wrap"><i></i></div>
+    <div class="dev-foot"><span><span class="warmcold warm"></span> · <span class="rssi-num rssi"></span> · <span class="seen"></span></span></div>
+    <div class="dev-caps caps" style="margin-top:6px;font-size:12px;opacity:.85;line-height:1.5"></div>
+    <div class="dev-actions actions" style="margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;gap:6px"></div>`;
+  const q = s => el.querySelector(s);
+  return { el, stateKey:"", refs:{
+    name:q(".dev-name"), badge:q(".badge"), scope:q(".scope"), addr:q(".dev-addr"),
+    meter:q(".meter-wrap > i"), warm:q(".warm"), rssi:q(".rssi"), seen:q(".seen"),
+    caps:q(".caps"), actions:q(".actions") } };
+}
+
+// A string that changes only when the device's CONTROL state changes, so we know
+// when (and only when) to rebuild its buttons.
+function stateKey(d, s){
+  if (s.otherHeld) return "other:" + heldName();
+  if (s.isTarget)  return s.isMitm ? "mitm" : (isOmiFamily(d.dev) ? "held-omi:"+(buzzLatched?"on":"off") : "held-generic");
+  if (s.inScope)   return "idle";
+  return "static";
+}
+
+function buildActions(c, d, s){
+  const a = c.refs.actions; a.innerHTML = "";
+  const note = t => { const sp=document.createElement("span"); sp.textContent=t; sp.style.cssText="font-size:12px;opacity:.7"; a.appendChild(sp); };
+  const mkBtn = (cls, text, onclick) => { const b=document.createElement("button"); b.className=cls; b.textContent=text; b.onclick=onclick; a.appendChild(b); };
+  const epochLE = () => { const e=Math.floor(Date.now()/1000); return [e&0xff,(e>>8)&0xff,(e>>16)&0xff,(e>>24)&0xff]; };
+  if (s.otherHeld) { note("unavailable — the board is holding " + heldName()); return; }
+  if (s.isTarget) {
+    if (s.isMitm) { note("cloned and relaying this device to its victim app."); }
+    else if (isOmiFamily(d.dev)) {
+      mkBtn("btn" + (buzzLatched ? " primary" : ""), buzzLatched ? "Buzzing… (stop)" : "Buzz it", () => toggleBuzz(d.addr));
+      mkBtn("btn", "Kill its light", () => sendCtrl(d.addr, 0x11, [0x00], "Kill LED (ledDim 0 — hides the recording light)"));
+      mkBtn("btn", "Mute its mic", () => sendCtrl(d.addr, 0x15, [0x01], "Mute mic"));
+      mkBtn("btn", "Set its clock", () => sendCtrl(d.addr, 0x31, epochLE(), "Set its clock"));
+      mkBtn("btn", "Power it off", () => sendCtrl(d.addr, 0x16, [0x01], "Power off"));
+    } else { note("held off-air. Control writes need this model's characteristics mapped."); }
+    mkBtn("btn danger", "Release", () => release());
+    return;
+  }
+  if (s.inScope) {
+    mkBtn("btn danger", "Take over", () => sendTarget(d.addr, 0x03, "Take over (hold off-air)"));
+    mkBtn("btn danger", "MITM", () => sendTarget(d.addr, 0x05, "Full man-in-the-middle (mirror + clone)"));
+  }
+}
+
 function render(){
   // The held device floats to the top (the one live card); the rest sort by signal.
   const list = [...devs.values()].sort((a,b)=>{
@@ -55,64 +112,35 @@ function render(){
   $("sy-nearest").textContent = list.length ? list[0].rssi : "—";
   $("sy-empty").style.display = list.length ? "none" : "";
   const el = $("sy-devs");
-  el.innerHTML = "";
+  const seen = new Set();
   for(const d of list){
+    seen.add(d.addr);
     const w = warmth(d.rssi);
     const inScope = !!(d.scope && d.scope.startsWith("in-scope"));
     const caps = capsFor(d.dev, d.scope);
-    const isTarget = targetMac && macOf(d.addr) === targetMac;      // this is the device we hold
-    const otherHeld = targetMac && !isTarget;                       // a different device is held
+    const isTarget = !!(targetMac && macOf(d.addr) === targetMac);
+    const otherHeld = !!(targetMac && !isTarget);
     const isMitm = isTarget && targetMode === "mitm";
-    const badge = isMitm ? "MITM — RELAYING" : "YOU HAVE CONTROL";
-    const div = document.createElement("div");
-    div.className = "dev" + (isTarget ? " held" : "") + (otherHeld ? " unavailable" : "");
-    div.innerHTML = `
-      <div class="dev-top">
-        <span class="dev-name">${esc(d.dev)}</span>
-        ${isTarget ? `<span class="pill bad" style="background:#b00020;color:#fff">${badge}</span>` : ""}
-        <span class="pill ${inScope?'bad':'unk'}">${esc(d.scope||"")}</span>
-        <span class="dev-addr">${esc(d.addr)}${d.name?(" · '"+esc(d.name)+"'"):""}</span>
-      </div>
-      <div class="meter-wrap"><i style="width:${w.pct}%;background:${w.color}"></i></div>
-      <div class="dev-foot">
-        <span><span class="warmcold" style="color:${w.color}">${w.label}</span> · <span class="rssi-num">${d.rssi} dBm</span> · seen ${d.n}×${d.first?(" · first "+esc(tstr(d.first))+", last "+esc(tstr(d.last))):""}</span>
-      </div>
-      <div class="dev-caps" style="margin-top:6px;font-size:12px;opacity:.85;line-height:1.5">
-        <strong>Achievable:</strong> ${esc(caps.summary)}${caps.firmware?('<br><strong>Firmware flash:</strong> '+esc(caps.firmware)):''}
-      </div>`;
-    const epochLE = () => { const e = Math.floor(Date.now()/1000);
-      return [e & 0xff, (e>>8) & 0xff, (e>>16) & 0xff, (e>>24) & 0xff]; };
-    const actions = document.createElement("div");
-    actions.className = "dev-actions"; actions.style.cssText = "margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;gap:6px";
-    const note = (text) => { const s=document.createElement("span"); s.textContent=text; s.style.cssText="font-size:12px;opacity:.7"; actions.appendChild(s); };
-    const mkBtn = (cls, text, onclick) => { const b=document.createElement("button"); b.className=cls; b.textContent=text; b.onclick=onclick; actions.appendChild(b); return b; };
-    if (otherHeld) {
-      // One device at a time: everything else is unavailable until you release.
-      note("unavailable — the board is holding " + heldName());
-    } else if (isTarget) {
-      // You hold this device: the control panel acts over the live link, staying held.
-      if (isMitm) {
-        note("cloned and relaying this device to its victim app.");
-      } else {
-        if (isOmiFamily(d.dev)) {
-          mkBtn("btn", "Buzz it", () => sendTarget(d.addr, 0x01, "Buzz"));
-          mkBtn("btn", "Flash its LED", () => sendCtrl(d.addr, 0x11, [0x00], "Flash LED"));
-          mkBtn("btn", "Mute its mic", () => sendCtrl(d.addr, 0x15, [0x01], "Mute mic"));
-          mkBtn("btn", "Set its clock", () => sendCtrl(d.addr, 0x31, epochLE(), "Set its clock"));
-          mkBtn("btn", "Power it off", () => sendCtrl(d.addr, 0x16, [0x01], "Power off"));
-        } else {
-          note("held off-air. Control writes need this model's characteristics mapped.");
-        }
-      }
-      mkBtn("btn danger", "Release", () => release());
-    } else if (inScope) {
-      // Idle, reachable: the two ways to grab it.
-      mkBtn("btn danger", "Take over", () => sendTarget(d.addr, 0x03, "Take over (hold off-air)"));
-      mkBtn("btn danger", "MITM", () => sendTarget(d.addr, 0x05, "Full man-in-the-middle (mirror + clone)"));
-    }
-    if (actions.childNodes.length) div.appendChild(actions);
-    el.appendChild(div);
+    const s = { isTarget, otherHeld, isMitm, inScope };
+    let c = cards.get(d.addr);
+    if (!c) { c = createCard(); cards.set(d.addr, c); }
+    c.el.className = "dev" + (isTarget ? " held" : "") + (otherHeld ? " unavailable" : "");
+    const r = c.refs;
+    r.name.textContent = d.dev;
+    r.badge.textContent = isTarget ? (isMitm ? "MITM — RELAYING" : "YOU HAVE CONTROL") : "";
+    r.badge.style.display = isTarget ? "" : "none";
+    r.scope.textContent = d.scope || ""; r.scope.className = "pill scope " + (inScope ? "bad" : "unk");
+    r.addr.textContent = d.addr + (d.name ? (" · '" + d.name + "'") : "");
+    r.meter.style.width = w.pct + "%"; r.meter.style.background = w.color;
+    r.warm.textContent = w.label; r.warm.style.color = w.color;
+    r.rssi.textContent = d.rssi + " dBm";
+    r.seen.textContent = "seen " + d.n + "×" + (d.first ? (" · first " + tstr(d.first) + ", last " + tstr(d.last)) : "");
+    r.caps.innerHTML = "<strong>Achievable:</strong> " + esc(caps.summary) + (caps.firmware ? ("<br><strong>Firmware flash:</strong> " + esc(caps.firmware)) : "");
+    const sk = stateKey(d, s);
+    if (c.stateKey !== sk) { buildActions(c, d, s); c.stateKey = sk; }   // rebuild buttons only on state change
+    el.appendChild(c.el);   // move into sorted order (reuses the node, never destroys it)
   }
+  for(const [addr, c] of cards) { if (!seen.has(addr)) { c.el.remove(); cards.delete(addr); } }
 }
 
 function onDetection(ev){
@@ -173,8 +201,19 @@ function sendCtrl(addrStr, sel, value, label){
   const cmd = new Uint8Array([0x07, a.type, ...a.le, sel, ...value]);
   cmdChar.writeValue(cmd).then(()=>log(label+" -> "+addrStr)).catch(e=>log("cmd error: "+e));
 }
+// Latching buzz: [0x01, type, 6 addr, mode] where mode 1=latch on, 2=latch off.
+// The board then pulses the held device every 5s until off / release / disconnect.
+function sendBuzz(addrStr, on){
+  if(!cmdChar){ log("not connected to a sentry board"); return; }
+  const a = parseAddr(addrStr);
+  if(!a){ log("cannot parse address"); return; }
+  const cmd = new Uint8Array([0x01, a.type, ...a.le, on ? 1 : 2]);
+  cmdChar.writeValue(cmd).then(()=>log((on?"buzz latched on":"buzz off")+" -> "+addrStr)).catch(e=>log("cmd error: "+e));
+}
+function toggleBuzz(addrStr){ buzzLatched = !buzzLatched; sendBuzz(addrStr, buzzLatched); render(); }
 function release(){
   if(!cmdChar){ log("not connected"); return; }
+  buzzLatched = false;
   cmdChar.writeValue(new Uint8Array([0x04])).then(()=>log("release sent")).catch(e=>log("cmd error: "+e));
 }
 function onStatus(ev){
@@ -183,6 +222,7 @@ function onStatus(ev){
   const was = targetMac;
   targetMode = r.mode || "scan";
   targetMac = held ? macOf(r.target) : null;
+  if (!held) buzzLatched = false;   // lost / released the target: the latch is off
   render();   // status drives the card states (held card + dimmed others)
   const nm = heldName();
   $("sy-mode").textContent = held ? ((r.mode === "mitm" ? "MITM on " : "holding ") + (nm || r.target)) : "scanning";
@@ -222,7 +262,7 @@ function onDisc(){
   $("sy-connState").textContent="not connected"; $("sy-connState").className="pill bad";
   $("sy-btnConnect").disabled=false; $("sy-btnDisconnect").disabled=true; cmdChar=null;
   $("sy-mode").textContent="scanning"; $("sy-mode").className="pill good";
-  targetMac=null; targetMode="scan"; render();
+  targetMac=null; targetMode="scan"; buzzLatched=false; render();
   log("sentry disconnected");
 }
 

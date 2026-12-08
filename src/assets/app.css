@@ -87,3 +87,33 @@ audio { width:100%; margin-top:var(--s-3); }
 .tag-live { display:inline-block; font-family:var(--font-mono); font-size:9px; font-weight:var(--w-med); letter-spacing:.12em; text-transform:uppercase; color:var(--bone); background:var(--pink); padding:2px 6px; vertical-align:middle; }
 .fn { color:var(--ink-4); font-size:12px; }
 .colophon { margin-top:var(--s-7); }
+
+/* ---- mobile: phones drive this live, so touch targets and the catalogue must work ---- */
+@media (max-width:640px){
+  /* readable stat grids instead of a cramped 3/4-up row */
+  .hero-stats { grid-template-columns:1fr 1fr !important; gap:var(--s-3) var(--s-4); }
+  .statrow { grid-template-columns:1fr 1fr; gap:var(--s-3); }
+  .statrow .stat-num { font-size:24px; }
+
+  /* comfortable tap targets for the control panel */
+  .btn { font-size:15px; padding:11px 15px; min-height:44px; }
+  .btn.primary { padding:12px 20px; }
+  .dev-actions { gap:8px !important; }
+  .dev-actions .btn { flex:1 1 44%; justify-content:center; }   /* two-up, easy to thumb */
+
+  /* device cards: a touch more breathing room */
+  .dev { padding:14px; }
+  .dev-top { gap:6px; }
+  .dev-addr { font-size:11px; word-break:break-all; }
+
+  /* the catalogue becomes labelled cards, one device per block, no sideways scroll */
+  .cat, .cat tbody, .cat tr, .cat td { display:block; width:100%; }
+  .cat thead { position:absolute; left:-9999px; }               /* headers move into each cell's label */
+  .cat tr { border:1px solid var(--paper-3); border-radius:10px; padding:10px 12px; margin-bottom:10px; }
+  .cat td { border:0; padding:4px 0; display:flex; gap:12px; justify-content:space-between; align-items:flex-start; }
+  .cat td::before { content:attr(data-label); font-family:var(--font-mono); font-size:10px; letter-spacing:.1em;
+    text-transform:uppercase; color:var(--ink-3); flex:0 0 92px; }
+  .cat td.imgcell { display:none; }                              /* thumbnail is noise on a phone row */
+  .cat td[style*="max-width"] { max-width:none !important; }
+  .cat td > * { text-align:right; }
+}
