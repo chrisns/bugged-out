@@ -1147,6 +1147,186 @@
       "name_patterns": [],
       "mfg_company_ids": [],
       "source": "iFLYTEK support/manuals (standalone Android touchscreen recorders; primary export USB->PC; Pro uploads to cloud; iOS 'SMART REC' app claims Bluetooth sync but does not name these models). Distinct from catalogued iFLYTEK P1/P1 Pro"
+    },
+    {
+      "name": "Voice Wearable Pendant (Mayankpratapsingh022, offline-inference)",
+      "vendor": "open-source",
+      "category": "pendant",
+      "audio_path": "live_ble_notify",
+      "scope": "out_bonded",
+      "confirmed": true,
+      "service_uuids_128": [
+        "9d2d0001-596f-4b6d-a090-6f1d2d9a0000"
+      ],
+      "service_uuids_16": [],
+      "name_patterns": [
+        "^Pendant$"
+      ],
+      "mfg_company_ids": [],
+      "source": "https://github.com/Mayankpratapsingh022/Voice-Wearable-Pendant-Offline-inference/blob/76f26578964cb8e27651c5dd0366440a91c1e559/firmware/main/ble_transport.c (ESP32 NimBLE; service_uuid BLE_UUID128_INIT -> 9d2d0001-596f-4b6d-a090-6f1d2d9a0000 placed in advertising: start_advertising() sets fields.uuids128=&service_uuid, num_uuids128=1, uuids128_is_complete=1; ble_svc_gap_device_name_set(\"Pendant\") advertised as complete name; mic char ...-0002 notify. sm_bonding=1, sm_sc=1, chars BLE_GATT_CHR_F_WRITE_ENC -> bonded/encrypted, detect-only)"
+    },
+    {
+      "name": "OpenPendant (adirsingh96/open-pendant)",
+      "vendor": "open-source",
+      "category": "pendant",
+      "audio_path": "live_ble_notify",
+      "scope": "in_scope",
+      "confirmed": true,
+      "service_uuids_128": [
+        "70301101-4a1b-4c8d-9e0f-a1b2c3d4e5f6"
+      ],
+      "service_uuids_16": [],
+      "name_patterns": [
+        "^OpenPendant$"
+      ],
+      "mfg_company_ids": [],
+      "source": "https://github.com/adirsingh96/open-pendant/blob/079008fd9f50403a53ca93d67e2233c31209b0cf/src/main.c#L68-L80 (Seeed XIAO nRF52840 Sense, Zephyr; PENDANT_SVC_UUID_VAL=BT_UUID_128_ENCODE(0x70301101,0x4a1b,0x4c8d,0x9e0f,0xa1b2c3d4e5f6) advertised in scan-response sd[] via BT_DATA_UUID128_ALL; name 'OpenPendant' in ad[] BT_DATA_NAME_COMPLETE, CONFIG_BT_DEVICE_NAME=\"OpenPendant\"; PCM char ...1102 notify. No CONFIG_BT_SMP, GATT chars plain BT_GATT_PERM_READ/WRITE -> open, MITM-able, unauthenticated 16kHz PCM)"
+    },
+    {
+      "name": "AURA pendant (Avinash1286/pendent, A04)",
+      "vendor": "open-source (distinct from catalogue's ESP32 'Aura' Omi-clone)",
+      "category": "pendant",
+      "audio_path": "live_ble_notify",
+      "scope": "out_bonded",
+      "confirmed": true,
+      "service_uuids_128": [
+        "7f520000-1b15-4f0d-8fe5-3f942170a004"
+      ],
+      "service_uuids_16": [],
+      "name_patterns": [
+        "^AURA-A04-DK$",
+        "^AURA A04 DK$"
+      ],
+      "mfg_company_ids": [],
+      "source": "https://github.com/Avinash1286/pendent/blob/668b3c2f9b3cc07b6fd898c4f462c87fb37f75d5/firmware/a04/radio/src/main.c#L52-L55 (nRF52 Zephyr; UUID 7f520000-1b15-4f0d-8fe5-3f942170a004 advertised in radio_ad[] BT_DATA_UUID128_ALL; scan-response name 'AURA-A04-DK', GAP name CONFIG_BT_DEVICE_NAME=\"AURA A04 DK\"). prj.conf CONFIG_BT_SMP_SC_ONLY=y + CONFIG_BT_SMP_ENFORCE_MITM=y + CONFIG_BT_BONDABLE=n -> LE Secure Connections w/ passkey, MITM-protected, detect-only. NB: name collides with but is unrelated to catalogue's 'Aura'"
+    },
+    {
+      "name": "Superteem Pin (TeamVP/Voice-OS)",
+      "vendor": "open-source",
+      "category": "pin",
+      "audio_path": "live_ble_notify",
+      "scope": "out_bonded",
+      "confirmed": true,
+      "service_uuids_128": [
+        "5354564f-1000-4e00-8000-535456000001"
+      ],
+      "service_uuids_16": [],
+      "name_patterns": [
+        "^Superteem Pin$"
+      ],
+      "mfg_company_ids": [],
+      "source": "https://github.com/TeamVP/Voice-OS/blob/74341040844473ffa213864e5001438bc649d04f/firmware/src/main.c#L48-L134 (nRF52 Zephyr; STV_SERVICE_UUID=BT_UUID_128_ENCODE(0x5354564f/ASCII 'STVO',0x1000,0x4e00,0x8000,0x535456000001) advertised in ad[] BT_DATA_UUID128_ALL; name 'Superteem Pin' in scan-response, CONFIG_BT_DEVICE_NAME. CONFIG_BT_SMP=y + audio CCC BT_GATT_PERM_WRITE_ENCRYPT -> link encrypted; no auth callback/passkey = Just Works pairing (MITM-able at pairing only). Treated detect-only"
+    },
+    {
+      "name": "ClaspNode / HarnessNode / VoiceBridge (g150446/voice-clasp-node)",
+      "vendor": "open-source",
+      "category": "clip",
+      "audio_path": "live_ble_notify",
+      "scope": "in_scope",
+      "confirmed": true,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [
+        "^ClaspNode",
+        "^HarnessNode",
+        "^VoiceBridge"
+      ],
+      "mfg_company_ids": [],
+      "source": "https://github.com/g150446/voice-clasp-node/blob/d85de586888624e1123cff3deaafa23671813bf3/nordic-main/src/main.c#L448-L459 (XIAO nRF52840, Zephyr; bidirectional BLE audio. Advertised UUID bytes resolve to SIG base 00000001-0000-1000-8000-00805f9b34fb = generic placeholder, deliberately omitted. Real matcher is scan-response name BLE_DEVICE_NAME=\"ClaspNode\" (verified in source); 'HarnessNode'/'VoiceBridge' are documented board/firmware variants, CONFIG_BT_DEVICE_NAME_DYNAMIC=y. prj.conf CONFIG_BT_SMP=n -> open, unencrypted, MITM-able)"
+    },
+    {
+      "name": "BubblePal / CocoMate (Haivivi AI companion toy)",
+      "vendor": "Shenzhen Haivivi Technology Co., Ltd.",
+      "category": "toy",
+      "audio_path": "wifi_or_cloud",
+      "scope": "out_not_ble",
+      "confirmed": true,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [
+        "(?i)bubblepal",
+        "(?i)cocomate"
+      ],
+      "mfg_company_ids": [],
+      "source": "APK com.haivivi.pal 'Haivivi' v1.14.0 (Flutter/flutter_blue_plus) libapp.so: scans by advertised name (get:advName / get:localName / _advNames list; error string 'Device is not a BubblePal'; 'BubblePal'/'cocoMate' literals) so the advert matcher is the name. Post-connect vendor GATT base 908c6203-2ff3-4550-9a96-* (service+chars) is GATT-only, NOT proven advertised, so UUIDs left empty. FCC 2BW2L-H200 (CocoMate AI Companion Toy, 2.4GHz DTS). Conversation audio rides Wi-Fi/cloud; BLE is control/provisioning -> out_not_ble, but device is mic'd and BLE-discoverable. https://fccid.io/2BW2LH200"
+    },
+    {
+      "name": "ANYPIN Note Pod P1 (model CARD30)",
+      "vendor": "SYNLAN Technology Pte Ltd (ANYPIN brand, per model string)",
+      "category": "pin",
+      "audio_path": "wifi_or_cloud",
+      "scope": "out_not_ble",
+      "confirmed": false,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [],
+      "source": "https://fccid.io/2BHTA-CARD30 (grantee SYNLAN, filed 2026-02-10; model 'Note Pod P1'; dedicated 'Test report for BLE' + 'Test Report for 2.4G WiFi', 2402-2480MHz). Wi-Fi-pin AI note-taker (Kickstarter ~Feb 2026, heyupnow.com); BLE present but likely provisioning/control. No advertised UUID/name obtainable - manual PDF 403"
+    },
+    {
+      "name": "UMEVO Note Plus / Note One",
+      "vendor": "UMEVO (ODM grantee unidentified)",
+      "category": "clip",
+      "audio_path": "file_sync_ble",
+      "scope": "unknown",
+      "confirmed": false,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [],
+      "source": "Magnetic clip-on AI voice recorder; records locally then syncs over Bluetooth. Companion app 'AI DVR Link' Android com.ai.dvrlink (Play v3.7.2), iOS id6680163395. Note: 'DVR Link'/'DOWAY'-class apps recur across Shenzhen recorder ODMs (same app family as Shengmai FCC filings). APK pull blocked (served HTML), so no scan filter extracted; no FCC ID tied. No UUID/name confirmed"
+    },
+    {
+      "name": "Shenzhen Jinyutao H69 (Bluetooth Voice Recorder, BLE-only)",
+      "vendor": "Shenzhen Jinyutao Technology Co., Ltd.",
+      "category": "recorder",
+      "audio_path": "file_sync_ble",
+      "scope": "unknown",
+      "confirmed": false,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [],
+      "source": "https://fccid.io/2BYWY-H69 (grant 2026-11-05; grantee description 'This product is a Bluetooth Voice Recorder (BLE) supporting BLE connection'. Single 2402-2480MHz DTS grant, no Wi-Fi/BT-Classic report listed = BLE is the only wireless path, so recordings must traverse BLE. Cleanest BLE-only recorder of the FCC batch. No advertised UUID/name obtainable - manual/photos were metadata-only at read time)"
+    },
+    {
+      "name": "Cortexa AI M1 (AI Voice Recorder)",
+      "vendor": "Cortexa AI, Inc.",
+      "category": "recorder",
+      "audio_path": "unknown",
+      "scope": "unknown",
+      "confirmed": false,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [],
+      "source": "https://fccid.io/2BSW6-M1 (grant 2025-12-10, Guangzhou LCS lab; body-worn SAR filed). Exhibits list BOTH 'Test report_BT' (BR/EDR Classic) AND 'Test report_BLE' plus 2.4G Wi-Fi - the only candidate with an explicit BT-Classic report, so audio could ride BT Classic with BLE for control (unconfirmed). No advertised UUID/name obtainable - PDFs 403"
+    },
+    {
+      "name": "Spark Ring",
+      "vendor": "Spark Ring (sparkring.ai)",
+      "category": "ring",
+      "audio_path": "unknown",
+      "scope": "unknown",
+      "confirmed": false,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [],
+      "source": "https://runtimewire.com/article/spark-ring-charley-tang-159-voice-capture-ring-kickstarter (Kickstarter 2026, ~$159, 8h voice-note recording ring, iOS+Android, shipping Dec 2026). Android pkg com.sparkring.frontend2 is live on Play but not mirrored, so no APK scan filter extractable; radio not stated in any source (phone-paired ring, BLE near-certain but unconfirmed). No UUID/name"
+    },
+    {
+      "name": "Curio (Grok / Gabbo / Grem AI plush toys)",
+      "vendor": "Curio Interactive",
+      "category": "toy",
+      "audio_path": "wifi_or_cloud",
+      "scope": "out_not_ble",
+      "confirmed": false,
+      "service_uuids_128": [],
+      "service_uuids_16": [],
+      "name_patterns": [],
+      "mfg_company_ids": [],
+      "source": "https://heycurio.com/blog/inside-curio-s-app-connected-ai-toys-how-the-technology-works (official: BLE used only for setup/pairing + Wi-Fi onboarding; conversation runs over Wi-Fi to cloud). APK com.curiomobileapp v1.1.5 (React Native, react-native-ble-manager; JS bundle has a BLE toy scan+connect flow) confirms BLE is present. A candidate custom UUID family 25e41d54/55/56-e6aa-46df-8e9c-e369077fce1b appears in the bundle but its role/advertisement is ambiguous, so left out. No confirmed advertised UUID or scan name"
     }
   ]
 }

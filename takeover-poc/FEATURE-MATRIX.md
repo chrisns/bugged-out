@@ -14,14 +14,14 @@ as the protocols we have actually mapped from a primary source.
 
 | Capability | Mechanism | Devices |
 |---|---|---:|
-| Catalogued | advertisement research | 75 |
-| **Detect** (passive scan) | matched advertised signature | 42 (35 confirmed) |
-| **Occupy / take over** (force off-air from its own app) | hold the connection slot on an open device | 24 |
-| **Intercept live audio** (pull the stream) | subscribe to notify on open GATT | 15 |
+| Catalogued | advertisement research | 87 |
+| **Detect** (passive scan) | matched advertised signature | 48 (41 confirmed) |
+| **Occupy / take over** (force off-air from its own app) | hold the connection slot on an open device | 26 |
+| **Intercept live audio** (pull the stream) | subscribe to notify on open GATT | 17 |
 | **Intercept stored audio** (pull recordings) | file-sync over open GATT | 3 |
-| **Full MITM** (clone + relay, land a frame on the victim app) | clone identity, relay notifications | 15 |
-| Detect-only (bonded / encrypted) | signature yes, GATT closed | 11 |
-| Detect-only (not a BLE-audio link) | Classic audio / USB / cellular | 18 |
+| **Full MITM** (clone + relay, land a frame on the victim app) | clone identity, relay notifications | 17 |
+| Detect-only (bonded / encrypted) | signature yes, GATT closed | 14 |
+| Detect-only (not a BLE-audio link) | Classic audio / USB / cellular | 21 |
 
 The MITM relay is **codec-agnostic**: it forwards opaque notification frames, so
 it lands a frame on the victim app for all of the live-notify set even where we
@@ -41,6 +41,7 @@ where it streams live, intercepted and MITM'd. `live` = live BLE audio notify;
 | reSpeaker Clip | file_sync_ble | ✅ | — | ✅ | ◐ | yes |
 | Aura (open-source Omi clone) | live_ble_notify | ✅ | ✅ | — | ✅ | · |
 | Brilliant Labs Monocle | live_ble_notify | ✅ | ✅ | — | ✅ | · |
+| ClaspNode / HarnessNode / VoiceBridge (g150446/voice-clasp-node) | live_ble_notify | ✅ | ✅ | — | ✅ | yes |
 | Even Realities G1 | live_ble_notify | ✅ | ✅ | — | ✅ | yes |
 | EyeVue E09 (generic AI camera-glasses ODM) | live_ble_notify | ✅ | ✅ | — | ✅ | yes |
 | Fieldy (formerly Compass AI) | live_ble_notify | ✅ | ✅ | — | ✅ | yes |
@@ -48,6 +49,7 @@ where it streams live, intercepted and MITM'd. `live` = live BLE audio notify;
 | Mentra Live | live_ble_notify | ✅ | ✅ | — | ✅ | yes |
 | Omi | live_ble_notify | ✅ | ✅ | — | ✅ | yes |
 | OpenGlass | live_ble_notify | ✅ | ✅ | — | ✅ | yes |
+| OpenPendant (adirsingh96/open-pendant) | live_ble_notify | ✅ | ✅ | — | ✅ | yes |
 | Owl (OwlAIProject) wearable client | live_ble_notify | ✅ | ✅ | — | ✅ | yes |
 | SoniCloud AI recorder family (CB08 / QS668 / pnote) | live_ble_notify | ✅ | ✅ | — | ✅ | yes |
 | White-label ESP32 clone (Arduino sample service) | live_ble_notify | ✅ | ✅ | — | ✅ | yes |
