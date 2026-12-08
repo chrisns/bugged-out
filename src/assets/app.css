@@ -35,6 +35,8 @@ body { background:var(--paper); color:var(--ink); }
 .btn.danger { border-color:var(--pink-deep); color:var(--pink-deep); }
 .btn.danger:hover:not(:disabled) { background:var(--pink-deep); color:var(--bone); }
 .btn:disabled { opacity:.38; cursor:not-allowed; }
+.btn:focus-visible { outline:2px solid var(--pink); outline-offset:2px; }
+.btn.flash { background:var(--pink); border-color:var(--pink); color:var(--bone); transition:none; }
 
 .row { display:flex; gap:var(--s-2); flex-wrap:wrap; align-items:center; }
 .row + .row { margin-top:var(--s-2); }
@@ -110,10 +112,16 @@ audio { width:100%; margin-top:var(--s-3); }
   .cat, .cat tbody, .cat tr, .cat td { display:block; width:100%; }
   .cat thead { position:absolute; left:-9999px; }               /* headers move into each cell's label */
   .cat tr { border:1px solid var(--paper-3); border-radius:10px; padding:10px 12px; margin-bottom:10px; }
-  .cat td { border:0; padding:4px 0; display:flex; gap:12px; justify-content:space-between; align-items:flex-start; }
+  .cat td { border:0; padding:4px 0; display:flex; gap:12px; justify-content:space-between; align-items:flex-start;
+    min-width:0; overflow-wrap:anywhere; word-break:break-word; }
   .cat td::before { content:attr(data-label); font-family:var(--font-mono); font-size:10px; letter-spacing:.1em;
-    text-transform:uppercase; color:var(--ink-3); flex:0 0 92px; }
+    text-transform:uppercase; color:var(--ink-3); flex:0 0 88px; }
   .cat td.imgcell { display:none; }                              /* thumbnail is noise on a phone row */
+  .cat td.mono { word-break:break-all; }                         /* long 128-bit UUIDs wrap instead of overflowing */
   .cat td[style*="max-width"] { max-width:none !important; }
-  .cat td > * { text-align:right; }
+  .cat td > *, .cat td .catname { text-align:right; min-width:0; }
+  .cat td .catname { display:block; }
+  .cat a { display:inline-block; padding:6px 0; }                /* bigger tap target for source/vendor links */
+  .cat a + a { margin-left:10px; }
+  .sy-log { max-height:40vh !important; }                        /* don't let the log eat a short phone */
 }

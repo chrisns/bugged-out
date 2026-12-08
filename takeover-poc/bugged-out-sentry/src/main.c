@@ -268,9 +268,9 @@ static bool holding_same(const bt_addr_le_t *t)
 	return tgt_conn && tgt_act == ACT_HOLD && t->type == tgt_addr.type &&
 	       !memcmp(t->a.val, tgt_addr.a.val, 6);
 }
-/* Latching buzz: while on, pulse the held device once every 5s (the standing
- * one-pulse-per-5000ms rule; never a continuous drive) until toggled off, released,
- * or disconnected. */
+/* Latching buzz: while on, pulse the held device every ~1.2s (each pulse is a
+ * discrete ~300ms haptic burst with a gap, never a continuous drive) until toggled
+ * off, released, or disconnected, so it reads as a continuous buzz. */
 static bool buzz_latch;
 static void buzz_loop_handler(struct k_work *work);
 static K_WORK_DELAYABLE_DEFINE(buzz_loop_work, buzz_loop_handler);
@@ -285,7 +285,7 @@ static void dispatch_cmd(const uint8_t *p, uint16_t len)
 		if (mode == 2) { LOG_INF("command: BUZZ latch off"); buzz_latch_stop(); }
 		else if (holding_same(&t)) {
 			if (mode == 1) { LOG_INF("command: BUZZ latch on (held)"); buzz_latch = true;
-					 held_write_do(ACT_BUZZ); k_work_schedule(&buzz_loop_work, K_MSEC(5000)); }
+					 held_write_do(ACT_BUZZ); k_work_schedule(&buzz_loop_work, K_MSEC(1200)); }
 			else { LOG_INF("command: BUZZ held target"); held_write_do(ACT_BUZZ); }
 		} else { LOG_INF("command: BUZZ target"); cmd_target(&t, ACT_BUZZ); }
 	} else if (p[0] == 0x03 && len >= 8) {     /* takeover: occupy and HOLD (off-air to others) */
@@ -368,6 +368,8 @@ static void sentry_notify_detection(struct seen_dev *d, bool is_new)
 
 /* status channel: the board's current mode/target, so the browser can show it.
  * attrs[7] is the status value attr (primary, det+ccc, cmd, status+ccc). */
+static struct bt_conn *victim_conn;   /* fwd decl: a victim on our clone (defined with the MITM block) */
+static uint32_t relay_fwd;             /* fwd decl: frames relayed to the victim */
 static void sentry_notify_status(void)
 {
 	if (!phone_conn || !sta_subscribed) return;
@@ -375,9 +377,14 @@ static void sentry_notify_status(void)
 	if (tgt_conn) bt_addr_le_to_str(&tgt_addr, s, sizeof(s));
 	const char *mode = !tgt_conn ? "scan" : tgt_act == ACT_BUZZ ? "buzz" :
 			   tgt_act == ACT_MITM ? "mitm" : "held";
-	char js[140];
-	int n = snprintf(js, sizeof(js), "{\"mode\":\"%s\",\"target\":\"%s\",\"clock\":%u}",
-			 mode, s, now_epoch());
+	char js[176];
+	int n;
+	if (tgt_act == ACT_MITM)   /* add MITM success: victim connected + frames relayed */
+		n = snprintf(js, sizeof(js), "{\"mode\":\"%s\",\"target\":\"%s\",\"clock\":%u,\"buzz\":%d,\"victim\":%d,\"fwd\":%u}",
+			     mode, s, now_epoch(), buzz_latch ? 1 : 0, victim_conn ? 1 : 0, relay_fwd);
+	else
+		n = snprintf(js, sizeof(js), "{\"mode\":\"%s\",\"target\":\"%s\",\"clock\":%u,\"buzz\":%d}",
+			     mode, s, now_epoch(), buzz_latch ? 1 : 0);
 	if (n > 0) bt_gatt_notify(phone_conn, &sentry_gatt.attrs[7], js, MIN((size_t)n, sizeof(js)));
 }
 
@@ -479,7 +486,7 @@ static void buzz_loop_handler(struct k_work *work)
 	ARG_UNUSED(work);
 	if (!buzz_latch || !tgt_conn || tgt_act != ACT_HOLD) { buzz_latch = false; return; }
 	held_write_do(ACT_BUZZ);
-	k_work_schedule(&buzz_loop_work, K_MSEC(5000));
+	k_work_schedule(&buzz_loop_work, K_MSEC(1200));
 }
 
 /* Discovery for a one-shot write (buzz or control) must wait for the link to
@@ -964,6 +971,7 @@ static void connected(struct bt_conn *conn, uint8_t err)
 		if (info.id == IMPOSTOR_ID) {
 			victim_conn = bt_conn_ref(conn);
 			LOG_WRN("VICTIM connected to the clone");
+			sentry_notify_status();   /* MITM success: tell the browser a victim is on the clone */
 		} else {
 			phone_conn = bt_conn_ref(conn);
 			LOG_INF("phone/browser connected to Sentry");
@@ -993,6 +1001,7 @@ static void disconnected(struct bt_conn *conn, uint8_t reason)
 	} else if (conn == victim_conn) {
 		LOG_INF("victim left the clone (%u)", reason);
 		bt_conn_unref(victim_conn); victim_conn = NULL;
+		sentry_notify_status();   /* victim gone: clear the MITM-success state in the browser */
 		if (tgt_conn) start_clone_adv();   /* re-advertise the clone for the next victim */
 	} else if (conn == phone_conn) {
 		LOG_INF("phone/browser disconnected (%u)", reason);
@@ -1192,6 +1201,7 @@ int main(void)
 	while (1) {
 		k_sleep(K_SECONDS(5));
 		led_set(false, phone_conn ? false : true, phone_conn ? true : false);
+		if (tgt_act == ACT_MITM) sentry_notify_status();   /* refresh relay-frame count during MITM */
 		LOG_INF("sentry: %d distinct recording devices seen, %u adverts matched (phone=%s sub=%d)",
 			n_seen, total_hits, phone_conn ? "yes" : "no", det_subscribed);
 		for (int i = 0; i < n_seen; i++) {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>bugged out — AI recording pendant BLE exposure PoC</title>
+<title>bugged out: AI recording pendant BLE exposure PoC</title>
 <meta name="description" content="A browser tool that detects AI recording wearables over Bluetooth and, where they are unencrypted, reads them.">
 <!-- CNS design system, vendored into ./assets/design at build time from @chrisns/design -->
 <link rel="stylesheet" href="./assets/design/colors_and_type.css">
@@ -13,7 +13,7 @@
   .dev-list { display:flex; flex-direction:column; gap:10px; }
   .dev { border:1px solid var(--rule,#ddd); border-radius:10px; padding:12px 14px; transition:border-color .2s, box-shadow .2s, background .2s, opacity .2s, filter .2s; }
   .dev.held { border-color:#b00020; border-width:2px; box-shadow:0 0 0 3px #b0002022; background:#b0002008; }
-  .dev.unavailable { opacity:.4; filter:grayscale(.6); pointer-events:none; }
+  .dev.unavailable { opacity:.55; filter:grayscale(.5); pointer-events:none; }
   .dev-top { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
   .dev-name { font-weight:700; font-size:1.05rem; }
   .dev-addr { font-family:ui-monospace,Menlo,monospace; font-size:.8rem; opacity:.7; }
@@ -94,14 +94,14 @@
       Everything here is a write to an <strong>unencrypted, unpaired</strong> characteristic, and the board holds <strong>one device at a time</strong>, so it only works while the target is free of its own phone.
       <ul style="margin:8px 0 0 18px">
         <li><strong>Take over</strong> an in-scope device to hold it off-air from its own app. The card lights up (<strong>YOU HAVE CONTROL</strong>) and a control panel appears on it; every other device dims out until you <em>Release</em>.</li>
-        <li>While you hold it (Omi family): <em>Buzz it</em> (haptic), <em>Flash its LED</em>, <em>Mute its mic</em>, <em>Power it off</em> (where the build exposes the characteristic), and <em>Set its clock</em> — writing the device RTC, which timestamps its own recordings, so an attacker controls or destroys their forensic time. These act over the live link and keep it held.</li>
+        <li>While you hold it (Omi family): <em>Buzz it</em> (latching haptic), <em>Mute its mic</em>, <em>Turn its light off</em> (kills the recording indicator while it keeps recording), and set its clock to now or <em>wreck it to 1970</em>, which rewrites the timestamps on its own recordings. These act over the live link and keep it held.</li>
         <li><strong>MITM</strong> instead clones the device and relays its stream to the victim's app. Take over and MITM prompt first.</li>
         <li><strong>Firmware flash (OTA/DFU)</strong>: shown per device as a verdict, not an action here. The ceiling is signing: Omi's OTA is open-transport but RSA-2048 signed (no unsigned push); some open devices (e.g. Fieldy) expose unauthenticated SMP, and Brilliant glasses take arbitrary Lua over BLE. See <a href="https://github.com/chrisns/bugged-out/blob/main/takeover-poc/FEATURE-MATRIX.md">the feature matrix</a>.</li>
       </ul>
       The board's own clock is set from this browser on connect, so the detection log above is wall-clock timestamped.
     </div>
   </div>
-  <div class="dash span"><div class="dash-head"><span class="eyebrow on-paper">Board log</span></div><pre id="sy-console" style="max-height:280px;overflow:auto"></pre></div>
+  <div class="dash span"><div class="dash-head" style="display:flex;justify-content:space-between;align-items:center"><span class="eyebrow on-paper">Board log</span><button id="sy-btnClearLog" class="btn" style="padding:6px 12px;font-size:12px">Clear</button></div><pre id="sy-console" class="sy-log" style="max-height:280px;overflow:auto"></pre></div>
 
   <section class="section-header"><div class="sh-row"><h2 class="sh-title">Or read one <em>directly</em>, from this browser</h2></div></section>
   <p class="section-lede">No board needed for the open devices: the browser itself holds the one connection and reads the pendant while its owner's phone is away.</p>
