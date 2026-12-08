@@ -98,6 +98,23 @@ static struct seen_dev seen[MAX_SEEN];
 static int n_seen;
 static uint32_t total_hits;
 
+/* Wall clock. The board has no RTC, only a monotonic uptime (k_uptime_get, ms
+ * since boot). The browser writes the current UTC epoch on connect (cmd 0x06);
+ * we keep the offset so every detection, including ones already logged before
+ * the clock was set, gets a real timestamp (uptime is monotonic, so an earlier
+ * first_ms maps back to a real wall time once the offset is known). Without this
+ * the detection log is only relative and useless for correlating when/where a
+ * recording device was encountered. */
+static int64_t clock_offset_ms;   /* wall_ms = k_uptime_get() + clock_offset_ms */
+static bool clock_set;
+static uint32_t ms_to_epoch(int64_t uptime_ms)
+{
+	if (!clock_set) return 0;
+	int64_t w = uptime_ms + clock_offset_ms;
+	return w > 0 ? (uint32_t)(w / 1000) : 0;
+}
+static uint32_t now_epoch(void) { return ms_to_epoch(k_uptime_get()); }
+
 static struct bt_conn *phone_conn;   /* the browser/phone on our Sentry service */
 static struct bt_conn *tgt_conn;     /* our occupy link to a detected target */
 static bt_addr_le_t tgt_addr;
@@ -259,6 +276,12 @@ static void dispatch_cmd(const uint8_t *p, uint16_t len)
 	} else if (p[0] == 0x02) {
 		LOG_INF("command: clear detection table");
 		memset(seen, 0, sizeof(seen)); n_seen = 0;
+	} else if (p[0] == 0x06 && len >= 5) {     /* set board clock: [0x06][u32 LE epoch seconds] */
+		uint32_t epoch = sys_get_le32(&p[1]);
+		clock_offset_ms = (int64_t)epoch * 1000 - k_uptime_get();
+		clock_set = true;
+		LOG_WRN("command: SET CLOCK epoch=%u (detection log now wall-clock timestamped)", epoch);
+		sentry_notify_status();
 	}
 }
 
@@ -287,10 +310,12 @@ static void sentry_notify_detection(struct seen_dev *d, bool is_new)
 {
 	if (!phone_conn || !det_subscribed) return;
 	char s[BT_ADDR_LE_STR_LEN]; bt_addr_le_to_str(&d->addr, s, sizeof(s));
-	char js[160];
+	char js[200];
+	/* first/last are UTC epoch seconds once the clock is set, else 0 (unknown). */
 	int n = snprintf(js, sizeof(js),
-		"{\"new\":%d,\"dev\":\"%s\",\"addr\":\"%s\",\"name\":\"%s\",\"rssi\":%d,\"scope\":\"%s\",\"n\":%u}",
-		is_new ? 1 : 0, d->device, s, d->name, d->rssi, scope_str(d->scope), d->count);
+		"{\"new\":%d,\"dev\":\"%s\",\"addr\":\"%s\",\"name\":\"%s\",\"rssi\":%d,\"scope\":\"%s\",\"n\":%u,\"first\":%u,\"last\":%u}",
+		is_new ? 1 : 0, d->device, s, d->name, d->rssi, scope_str(d->scope), d->count,
+		ms_to_epoch(d->first_ms), ms_to_epoch(d->last_ms));
 	if (n <= 0) return;
 	bt_gatt_notify(phone_conn, &sentry_gatt.attrs[2], js, MIN((size_t)n, sizeof(js)));
 }
@@ -304,8 +329,9 @@ static void sentry_notify_status(void)
 	if (tgt_conn) bt_addr_le_to_str(&tgt_addr, s, sizeof(s));
 	const char *mode = !tgt_conn ? "scan" : tgt_act == ACT_BUZZ ? "buzz" :
 			   tgt_act == ACT_MITM ? "mitm" : "held";
-	char js[120];
-	int n = snprintf(js, sizeof(js), "{\"mode\":\"%s\",\"target\":\"%s\"}", mode, s);
+	char js[140];
+	int n = snprintf(js, sizeof(js), "{\"mode\":\"%s\",\"target\":\"%s\",\"clock\":%u}",
+			 mode, s, now_epoch());
 	if (n > 0) bt_gatt_notify(phone_conn, &sentry_gatt.attrs[7], js, MIN((size_t)n, sizeof(js)));
 }
 
@@ -907,6 +933,7 @@ static void adv_restart_work_handler(struct k_work *work)
  *   b N / buzz N        buzz device index N
  *   r / release         release the held target
  *   c / clear           clear the detection table
+ *   T<epoch>            set the board wall clock (so the detection log is timestamped)
  */
 static void usb_target(int idx, uint8_t op)
 {
@@ -934,7 +961,8 @@ static void usb_state(void)
 			   tgt_act == ACT_MITM ? "mitm" : "held";
 	char s[BT_ADDR_LE_STR_LEN] = "-";
 	if (tgt_conn) bt_addr_le_to_str(&tgt_addr, s, sizeof(s));
-	printk("usb: mode=%s target=%s mirror=%d relay_rx=%u fwd=%u\n", mode, s, mirror_built, relay_rx, relay_fwd);
+	printk("usb: mode=%s target=%s mirror=%d relay_rx=%u fwd=%u clock=%u%s\n",
+	       mode, s, mirror_built, relay_rx, relay_fwd, now_epoch(), clock_set ? "" : " (unset)");
 }
 static void usb_cmd_line(char *ln)
 {
@@ -950,8 +978,14 @@ static void usb_cmd_line(char *ln)
 	else if (c == 'm') usb_target(idx, 0x05);
 	else if (c == 't') usb_target(idx, 0x03);
 	else if (c == 'b') usb_target(idx, 0x01);
+	else if (c == 'T') {   /* T<epoch>: set the board wall clock (backstop for the browser's 0x06) */
+		if (idx > 0) {
+			uint8_t cmd[5] = {0x06}; sys_put_le32((uint32_t)idx, &cmd[1]);
+			dispatch_cmd(cmd, 5); printk("usb: clock set to epoch %d\n", idx);
+		} else printk("usb: usage T<epoch_seconds>\n");
+	}
 	else if (c == 'h' || c == '?')
-		printk("usb cmds: l=list s=state m N=mitm t N=takeover b N=buzz r=release c=clear\n");
+		printk("usb cmds: l=list s=state m N=mitm t N=takeover b N=buzz r=release c=clear T<epoch>=set clock\n");
 	else printk("usb: '%c'? try h for help\n", c);
 }
 static void usb_cmd_thread(void)

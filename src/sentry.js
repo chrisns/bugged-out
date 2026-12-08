@@ -21,6 +21,21 @@ function warmth(rssi){
   return { pct: Math.round(t*100), color: `hsl(${hue},80%,50%)`, label };
 }
 function esc(s){ return (s||"").replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+// epoch seconds (0 = board clock not set yet) -> local time string.
+function tstr(epoch){ return epoch ? new Date(epoch*1000).toLocaleTimeString() : "—"; }
+
+// The board has no RTC, only uptime, so its detection log is timestamp-less until
+// we tell it the time. Set the board clock to this browser's UTC clock on connect
+// (cmd 0x06 + u32 LE epoch); from then on every detection carries a real wall time,
+// which is what makes the log useful for correlating when a device was encountered.
+function setBoardClock(){
+  if(!cmdChar) return;
+  const e = Math.floor(Date.now()/1000);
+  const cmd = new Uint8Array([0x06, e & 0xff, (e>>8) & 0xff, (e>>16) & 0xff, (e>>24) & 0xff]);
+  cmdChar.writeValue(cmd)
+    .then(()=>log("board clock set to "+new Date(e*1000).toLocaleString()))
+    .catch(err=>log("clock set failed: "+err));
+}
 
 function render(){
   const list = [...devs.values()].sort((a,b)=> b.rssi - a.rssi);
@@ -42,7 +57,7 @@ function render(){
       </div>
       <div class="meter-wrap"><i style="width:${w.pct}%;background:${w.color}"></i></div>
       <div class="dev-foot">
-        <span><span class="warmcold" style="color:${w.color}">${w.label}</span> · <span class="rssi-num">${d.rssi} dBm</span> · seen ${d.n}×</span>
+        <span><span class="warmcold" style="color:${w.color}">${w.label}</span> · <span class="rssi-num">${d.rssi} dBm</span> · seen ${d.n}×${d.first?(" · first "+esc(tstr(d.first))+", last "+esc(tstr(d.last))):""}</span>
         <span></span>
       </div>`;
     const foot = div.querySelector(".dev-foot > span:last-child");
@@ -64,9 +79,9 @@ function render(){
 function onDetection(ev){
   let r; try { r = JSON.parse(new TextDecoder().decode(ev.target.value)); } catch(e){ return; }
   const rec = devs.get(r.addr) || {};
-  Object.assign(rec, { dev:r.dev, addr:r.addr, name:r.name, rssi:r.rssi, scope:r.scope, n:r.n });
+  Object.assign(rec, { dev:r.dev, addr:r.addr, name:r.name, rssi:r.rssi, scope:r.scope, n:r.n, first:r.first, last:r.last });
   devs.set(r.addr, rec);
-  if (r.new) log(`DETECTED ${r.dev}  ${r.addr}  ${r.rssi} dBm  (${r.scope})`);
+  if (r.new) log(`${tstr(r.first)}  DETECTED ${r.dev}  ${r.addr}  ${r.rssi} dBm  (${r.scope})`);
   render();
 }
 
@@ -91,7 +106,8 @@ function onStatus(ev){
   $("sy-mode").textContent = held ? (r.mode+": "+r.target) : "scanning";
   $("sy-mode").className = held ? "pill bad" : "pill good";
   $("sy-btnRelease").disabled = !held;
-  log("status: "+r.mode+(held?(" "+r.target):""));
+  const clk = r.clock ? (", board clock "+tstr(r.clock)) : ", board clock unset";
+  log("status: "+r.mode+(held?(" "+r.target):"")+clk);
 }
 
 async function connect(){
@@ -103,6 +119,7 @@ async function connect(){
     const svc = await server.getPrimaryService(SVC);
     const det = await svc.getCharacteristic(DET);
     cmdChar = await svc.getCharacteristic(CMD);
+    setBoardClock();   // timestamp the board's detection log to this browser's clock
     await det.startNotifications();
     det.addEventListener("characteristicvaluechanged", onDetection);
     try {
