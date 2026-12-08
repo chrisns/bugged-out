@@ -61,6 +61,8 @@
       <button id="btnConnect" class="btn primary">Connect to sentry board</button>
       <button id="btnDisconnect" class="btn" disabled>Disconnect</button>
       <span id="connState" class="pill bad">not connected</span>
+      <span id="mode" class="pill good">scanning</span>
+      <button id="btnRelease" class="btn danger" disabled>Release target</button>
     </div>
     <div class="hint">Pick <b>bugged-sentry</b> in the browser dialog. Desktop Chrome/Edge, or Chrome on Android. The board advertises its own service; this page never touches the recorders themselves.</div>
   </div>
@@ -83,6 +85,7 @@
 const SVC = "b0dd1e55-0001-4b7a-9c3e-0f1a2b3c4d5e";
 const DET = "b0dd1e55-0002-4b7a-9c3e-0f1a2b3c4d5e";
 const CMD = "b0dd1e55-0003-4b7a-9c3e-0f1a2b3c4d5e";
+const STA = "b0dd1e55-0004-4b7a-9c3e-0f1a2b3c4d5e";
 
 const $ = (id) => document.getElementById(id);
 const devs = new Map();           // addr -> record
@@ -123,10 +126,13 @@ function render(){
       </div>`;
     const foot = div.querySelector(".dev-foot > span:last-child");
     if (d.scope && d.scope.startsWith("in-scope")) {
-      const b = document.createElement("button");
-      b.className = "btn danger"; b.textContent = "Buzz / take over";
-      b.onclick = () => buzz(d.addr);
-      foot.appendChild(b);
+      const bz = document.createElement("button");
+      bz.className = "btn"; bz.textContent = "Buzz"; bz.style.marginLeft = "6px";
+      bz.onclick = () => sendTarget(d.addr, 0x01, "Buzz");
+      const to = document.createElement("button");
+      to.className = "btn danger"; to.textContent = "Take over"; to.style.marginLeft = "6px";
+      to.onclick = () => sendTarget(d.addr, 0x03, "Take over (hold off-air)");
+      foot.appendChild(bz); foot.appendChild(to);
     }
     el.appendChild(div);
   }
@@ -142,17 +148,28 @@ function onDetection(ev){
   render();
 }
 
-// addr string "C1:43:A4:AE:44:8B (random)" -> command [0x01, type, 6 bytes little-endian]
-function buzz(addrStr){
-  if(!cmdChar){ log("not connected"); return; }
-  if(!confirm("Buzz / take over "+addrStr+"?\nOnly do this on a device you own and are authorised to test.")) return;
+// op: 0x01 buzz, 0x03 takeover(hold). Command = [op, addr_type, 6 bytes little-endian].
+function sendTarget(addrStr, op, label){
+  if(!cmdChar){ log("not connected to a sentry board"); return; }
+  if(!confirm(label+" "+addrStr+"?\nOnly do this on a device you own and are authorised to test.")) return;
   const m = addrStr.match(/([0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5})/);
   if(!m){ log("cannot parse address"); return; }
-  const octets = m[1].split(":").map(h=>parseInt(h,16));   // MSB-first as displayed
-  const le = octets.slice().reverse();                      // bt_addr a.val is little-endian
-  const type = /random/i.test(addrStr) ? 1 : 0;
-  const cmd = new Uint8Array([0x01, type, ...le]);
-  cmdChar.writeValue(cmd).then(()=>log("sent buzz/takeover to "+addrStr)).catch(e=>log("cmd error: "+e));
+  const le = m[1].split(":").map(h=>parseInt(h,16)).reverse();  // display is MSB-first; a.val is LE
+  const type = /public/i.test(addrStr) ? 0 : 1;                 // wearables use random addrs
+  const cmd = new Uint8Array([op, type, ...le]);
+  cmdChar.writeValue(cmd).then(()=>log(label+" sent to "+addrStr)).catch(e=>log("cmd error: "+e));
+}
+function release(){
+  if(!cmdChar){ log("not connected"); return; }
+  cmdChar.writeValue(new Uint8Array([0x04])).then(()=>log("release sent")).catch(e=>log("cmd error: "+e));
+}
+function onStatus(ev){
+  let r; try { r = JSON.parse(new TextDecoder().decode(ev.target.value)); } catch(e){ return; }
+  const held = r.mode && r.mode !== "scan";
+  $("mode").textContent = held ? (r.mode+": "+r.target) : "scanning";
+  $("mode").className = held ? "pill bad" : "pill good";
+  $("btnRelease").disabled = !held;
+  log("status: "+r.mode+(held?(" "+r.target):""));
 }
 
 async function connect(){
@@ -166,6 +183,11 @@ async function connect(){
     cmdChar = await svc.getCharacteristic(CMD);
     await det.startNotifications();
     det.addEventListener("characteristicvaluechanged", onDetection);
+    try {
+      const sta = await svc.getCharacteristic(STA);
+      await sta.startNotifications();
+      sta.addEventListener("characteristicvaluechanged", onStatus);
+    } catch(e){ log("status channel unavailable: "+e); }
     $("connState").textContent = "connected"; $("connState").className = "pill good";
     $("btnConnect").disabled = true; $("btnDisconnect").disabled = false;
     log("connected to "+(dev.name||"sentry")+"; listening for detections");
@@ -174,10 +196,12 @@ async function connect(){
 function onDisc(){
   $("connState").textContent="not connected"; $("connState").className="pill bad";
   $("btnConnect").disabled=false; $("btnDisconnect").disabled=true; cmdChar=null;
+  $("mode").textContent="scanning"; $("mode").className="pill good"; $("btnRelease").disabled=true;
   log("sentry disconnected");
 }
 $("btnConnect").onclick = connect;
 $("btnDisconnect").onclick = ()=>{ if(server&&server.connected) server.disconnect(); };
+$("btnRelease").onclick = release;
 if(!navigator.bluetooth){ $("btnConnect").disabled=true; log("Web Bluetooth not available in this browser. Use desktop Chrome/Edge or Chrome on Android."); }
 </script>
 </body>

