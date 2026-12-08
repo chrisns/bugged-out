@@ -1,0 +1,231 @@
+name: takeover-poc build
+
+# Builds the takeover-poc deliverables and publishes them:
+#   * ButteRFly fw  -> XIAO nRF52840 RF board, upstream submodule + the 2M attack
+#                      patch (nRF5 SDK + ARM GCC) -> hex / DFU zip / drag-drop uf2
+#   * omi-attacker / omi-mitm / omi-jammer -> our own single-chip NCS/Zephyr
+#                      boards (west build -b xiao_ble) -> uf2 / hex each
+#   * VictimBT       -> a relocatable, self-contained macOS .app around victim.py
+# Artifacts land on every push/PR; a push to main auto-tags (semver) and cuts a
+# GitHub Release with every artifact attached.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  firmware:
+    name: Board firmware (XIAO nRF52840, 2M mod)
+    runs-on: ubuntu-latest
+    env:
+      ARM_TC: arm-gnu-toolchain-14.3.rel1-x86_64-arm-none-eabi
+      SDK_DIR: nRF5_SDK_17.1.0_ddde560
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rewrite SSH submodule URLs to HTTPS (whad-lib)
+        run: |
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
+
+      - name: Fetch firmware submodule (recursive: whad-lib, nanopb)
+        run: git submodule update --init --recursive takeover-poc/fw
+
+      - name: Apply the 2M attack-mod patch
+        run: git -C takeover-poc/fw apply --verbose "$GITHUB_WORKSPACE/takeover-poc/fw-2m-attack-mod.patch"
+
+      - name: Cache ARM toolchain + nRF5 SDK
+        id: cache-tc
+        uses: actions/cache@v4
+        with:
+          path: |
+            takeover-poc/fw/.toolchain
+            takeover-poc/fw/.sdk
+          key: xiao-fw-${{ env.ARM_TC }}-${{ env.SDK_DIR }}-v1
+
+      - name: Install ARM toolchain
+        if: steps.cache-tc.outputs.cache-hit != 'true'
+        working-directory: takeover-poc/fw
+        run: |
+          mkdir -p .toolchain
+          wget -q "https://developer.arm.com/-/media/Files/downloads/gnu/14.3.rel1/binrel/${ARM_TC}.tar.xz"
+          tar xf "${ARM_TC}.tar.xz" -C .toolchain
+          rm -f "${ARM_TC}.tar.xz"
+
+      - name: Install nRF5 SDK
+        if: steps.cache-tc.outputs.cache-hit != 'true'
+        working-directory: takeover-poc/fw
+        run: |
+          mkdir -p .sdk
+          wget -q https://nsscprodmedia.blob.core.windows.net/prod/software-and-other-downloads/sdks/nrf5/binaries/nrf5_sdk_17.1.0_ddde560.zip
+          unzip -q nrf5_sdk_17.1.0_ddde560.zip -d .sdk
+          rm -f nrf5_sdk_17.1.0_ddde560.zip
+
+      - name: Point the SDK at the toolchain
+        working-directory: takeover-poc/fw
+        run: |
+          rm -f ".sdk/${SDK_DIR}/components/toolchain/gcc/Makefile.posix"
+          printf 'GNU_INSTALL_ROOT ?= %s/.toolchain/%s/bin/\nGNU_VERSION ?= 14.3.1\nGNU_PREFIX ?= arm-none-eabi\n' \
+            "$(pwd)" "${ARM_TC}" > ".sdk/${SDK_DIR}/components/toolchain/gcc/Makefile.posix"
+
+      - name: Install nrfutil (DFU package tool)
+        working-directory: takeover-poc/fw
+        run: |
+          mkdir -p .tool
+          curl -sL 'https://files.nordicsemi.com/ui/api/v1/download?repoKey=swtools&path=external/nrfutil/executables/x86_64-unknown-linux-gnu/nrfutil&isNativeBrowsing=false' --output .tool/nrfutil
+          chmod +x .tool/nrfutil
+          .tool/nrfutil install nrf5sdk-tools --force
+
+      - name: Build XIAO firmware (make dist)
+        working-directory: takeover-poc/fw
+        run: make dist PLATFORM=BOARD_XIAO_NRF52840 NRFUTIL=.tool/nrfutil SDK_ROOT="$(pwd)/.sdk/${SDK_DIR}"
+
+      - name: Package the drag-drop UF2 (family 0xADA52840, app @ 0x1000)
+        working-directory: takeover-poc/fw
+        run: python3 config/mdk-dongle/uf2conv.py dist/butterfly-xiao.hex -c -f 0xADA52840 -o dist/butterfly-xiao.uf2
+
+      - name: List firmware artifacts
+        working-directory: takeover-poc/fw
+        run: ls -l dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: butterfly-xiao-firmware
+          path: |
+            takeover-poc/fw/dist/butterfly-xiao.hex
+            takeover-poc/fw/dist/butterfly-xiao-fwupgrade.zip
+            takeover-poc/fw/dist/butterfly-xiao.uf2
+          if-no-files-found: error
+
+  zephyr:
+    name: Standalone boards (NCS v2.7.0 / Zephyr, XIAO BLE)
+    runs-on: ubuntu-22.04
+    container:
+      image: ghcr.io/nrfconnect/sdk-nrf-toolchain:v2.7.0
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Trust workspace dirs (container runs as root)
+        run: git config --global --add safe.directory '*'
+
+      - uses: actions/checkout@v4
+        with:
+          path: project
+
+      - name: Cache NCS v2.7.0 workspace
+        id: cache-ncs
+        uses: actions/cache@v4
+        with:
+          path: ncs
+          key: ncs-v2.7.0-v1
+
+      - name: Init + update NCS workspace (shallow)
+        if: steps.cache-ncs.outputs.cache-hit != 'true'
+        run: |
+          west init -m https://github.com/nrfconnect/sdk-nrf --mr v2.7.0 ncs
+          cd ncs
+          west update --narrow -o=--depth=1
+
+      - name: Export Zephyr CMake package
+        run: cd ncs && west zephyr-export
+
+      - name: Build omi-attacker, omi-mitm, omi-jammer
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/zephyr-dist"
+          cd ncs
+          for app in omi-attacker omi-mitm omi-jammer; do
+            echo "::group::build $app"
+            west build -b xiao_ble -p always -S cdc-acm-console \
+              -s "$GITHUB_WORKSPACE/project/takeover-poc/$app" \
+              -d "$GITHUB_WORKSPACE/build-$app"
+            cp "$GITHUB_WORKSPACE/build-$app/zephyr/zephyr.uf2" "$GITHUB_WORKSPACE/zephyr-dist/$app.uf2"
+            cp "$GITHUB_WORKSPACE/build-$app/zephyr/zephyr.hex" "$GITHUB_WORKSPACE/zephyr-dist/$app.hex"
+            echo "::endgroup::"
+          done
+          ls -l "$GITHUB_WORKSPACE/zephyr-dist"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: omi-zephyr-firmware
+          path: zephyr-dist/*
+          if-no-files-found: error
+
+  victimbt:
+    name: VictimBT.app (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build + runtime deps
+        run: python3 -m pip install --upgrade pip bleak pyinstaller
+
+      - name: Smoke-test victim.py imports (syntax + bleak backend)
+        working-directory: takeover-poc
+        run: python3 -c "import victim, victimbt_entry; print('victim.py + entry import OK')"
+
+      - name: Build relocatable VictimBT.app
+        run: bash takeover-poc/build-victimbt.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VictimBT-app
+          path: takeover-poc/dist/VictimBT.app.zip
+          if-no-files-found: error
+
+  release:
+    name: Auto-tag + release
+    needs: [firmware, zephyr, victimbt]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Auto semver tag (on main pushes)
+        id: tag
+        if: github.ref == 'refs/heads/main'
+        uses: mathieudutour/github-tag-action@v6.2
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          default_bump: patch
+          release_branches: main
+
+      - name: Resolve the release tag
+        id: ver
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            echo "tag=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${{ steps.tag.outputs.new_tag }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish GitHub Release
+        if: steps.ver.outputs.tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: ${{ steps.ver.outputs.tag }}
+          body: ${{ steps.tag.outputs.changelog }}
+          fail_on_unmatched_files: true
+          files: |
+            artifacts/butterfly-xiao-firmware/*
+            artifacts/omi-zephyr-firmware/*
+            artifacts/VictimBT-app/*

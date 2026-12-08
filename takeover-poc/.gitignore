@@ -1,0 +1,27 @@
+.venv/
+.toolchain/
+.sdk/
+.dl/
+fw/build/
+*.uf2
+*.hex
+*.pyc
+__pycache__/
+*.log
+victim_cmd.txt
+victim_app.log
+
+# Zephyr/NCS build output (omi-attacker, omi-mitm, omi-jammer, ...)
+build/
+# PyInstaller output from build-victimbt.sh
+dist/
+# Third-party tool cloned in-tree (its own git repo; not ours to vendor)
+sniffle/
+# Local, non-relocatable dev bundle with a hard-coded $HOME path.
+# CI (build-victimbt.sh) builds the shippable, relocatable VictimBT.app.
+VictimBT.app/
+# Raw/captured audio: large, and captures may be sensitive. The demo clip is
+# compiled into firmware via omi-attacker/src/victory_audio.h, so the raw
+# .wav / .frames.bin are build inputs, not shipped sources.
+*.wav
+*.frames.bin

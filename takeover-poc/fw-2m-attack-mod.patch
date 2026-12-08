@@ -1,0 +1,141 @@
+diff --git a/config/xiao-nrf52840/sdk_config.h b/config/xiao-nrf52840/sdk_config.h
+index 090b6bc..70f12f3 100755
+--- a/config/xiao-nrf52840/sdk_config.h
++++ b/config/xiao-nrf52840/sdk_config.h
+@@ -92,7 +92,7 @@
+ // <196609=> External Full Swing
+ 
+ #ifndef NRFX_CLOCK_CONFIG_LF_SRC
+-#define NRFX_CLOCK_CONFIG_LF_SRC 1
++#define NRFX_CLOCK_CONFIG_LF_SRC 0
+ #endif
+ 
+ // <o> NRFX_CLOCK_CONFIG_IRQ_PRIORITY  - Interrupt priority
+@@ -696,7 +696,7 @@
+ // <196609=> External Full Swing
+ 
+ #ifndef CLOCK_CONFIG_LF_SRC
+-#define CLOCK_CONFIG_LF_SRC 1
++#define CLOCK_CONFIG_LF_SRC 0
+ #endif
+ 
+ // <q> CLOCK_CONFIG_LF_CAL_ENABLED  - Calibration enable for LF Clock Source
+diff --git a/config/xiao-nrf52840/xiao-nrf52840.ld b/config/xiao-nrf52840/xiao-nrf52840.ld
+index 54c087f..2a0dbfb 100644
+--- a/config/xiao-nrf52840/xiao-nrf52840.ld
++++ b/config/xiao-nrf52840/xiao-nrf52840.ld
+@@ -5,9 +5,9 @@ GROUP(-lgcc -lc -lnosys)
+ 
+ MEMORY
+ {
+-  /* Start at 0x0 (no MBR needed, application owns full flash) */
+-  FLASH (rx) : ORIGIN = 0x0, LENGTH = 0x100000
+-  RAM (rwx)  : ORIGIN = 0x20000000, LENGTH = 0x40000
++  /* UF2 surgery: app region above the Adafruit MBR (0x1000); MBR+bootloader untouched. */
++  FLASH (rx) : ORIGIN = 0x1000, LENGTH = 0xff000
++  RAM (rwx)  : ORIGIN = 0x20000008, LENGTH = 0x3fff8
+ }
+ 
+ SECTIONS
+diff --git a/src/controllers/blecontroller.cpp b/src/controllers/blecontroller.cpp
+index ec159c6..9423b5d 100644
+--- a/src/controllers/blecontroller.cpp
++++ b/src/controllers/blecontroller.cpp
+@@ -68,6 +68,7 @@ BLEController::BLEController(Radio *radio) : Controller(radio) {
+ 	this->remappingTable = NULL;
+ 
+ 	this->controllerState = IDLE;
++	this->attackPhy = BLE_2MBITS;   /* 2M mod: default attack PHY */
+ 	this->advertisementsTransmitIndicator = true;
+ 	this->softwareFilterEnabled = false;
+ 
+@@ -1267,7 +1268,7 @@ void BLEController::setAccessAddressDiscoveryConfiguration(uint8_t preamble) {
+   this->radio->setTxPower(POS8_DBM);
+   this->radio->enableRssi();
+ 
+-  this->radio->setPhy(BLE_1MBITS);
++  this->radio->setPhy(this->attackPhy);
+ 
+   this->radio->setHeader(0,0,0);
+   this->radio->setWhitening(NO_WHITENING);
+@@ -1300,7 +1301,7 @@ void BLEController::setReactiveJammerConfiguration(uint8_t *pattern, size_t size
+ 	this->radio->setEndianness(LITTLE);
+ 	this->radio->setTxPower(POS8_DBM);
+ 	this->radio->disableRssi();
+-	this->radio->setPhy(BLE_1MBITS);
++	this->radio->setPhy(this->attackPhy);
+ 	this->radio->setHeader(0,0,0);
+ 	this->radio->setWhitening(NO_WHITENING);
+ 	this->radio->setWhiteningDataIv(0);
+@@ -1356,7 +1357,7 @@ void BLEController::setCrcRecoveryConfiguration(uint32_t accessAddress) {
+ 	this->radio->setEndianness(LITTLE);
+ 	this->radio->setTxPower(POS8_DBM);
+ 	this->radio->disableRssi(); // prevent time overhead in connected mode
+-	this->radio->setPhy(BLE_1MBITS);
++	this->radio->setPhy(this->attackPhy);
+ 	this->radio->setHeader(0,0,0);
+ 	this->radio->setWhitening(HARDWARE_WHITENING);
+ 	this->radio->setWhiteningDataIv(this->channel);
+@@ -1410,7 +1411,7 @@ void BLEController::setHardwareConfiguration(uint32_t accessAddress, uint32_t cr
+ 		this->radio->disableRssi(); // prevent time overhead in connected mode
+ 		//this->radio->enableMatch(9 + 1*8);
+ 	}
+-	this->radio->setPhy(BLE_1MBITS);
++	this->radio->setPhy(accessAddress == 0x8e89bed6 ? BLE_1MBITS : this->attackPhy);
+ 	this->radio->setHeader(1,8,0);
+ 	this->radio->setWhitening(HARDWARE_WHITENING);
+ 	this->radio->setWhiteningDataIv(this->channel);
+@@ -2344,6 +2345,7 @@ void BLEController::connect(uint8_t *address, bool random,  uint32_t accessAddre
+ 
+ 	// Enter Connection Initiation mode
+ 	this->controllerState = CONNECTION_INITIATION;
++	this->attackPhy = BLE_1MBITS;   /* 2M mod: our own connection starts at 1M */
+ 
+ 	// Configure encryption counter
+ 	this->encryptionData.counter = 0;
+diff --git a/src/controllers/blecontroller.h b/src/controllers/blecontroller.h
+index 0c4b6ce..8bc8247 100644
+--- a/src/controllers/blecontroller.h
++++ b/src/controllers/blecontroller.h
+@@ -280,6 +280,11 @@ class BLEController : public Controller {
+ 
+ 		BLEControllerState controllerState;
+ 
++		/* 2M mod: PHY used when sniffing/attacking a target connection. Default
++		   BLE_2MBITS so recon/sniff/jam/hijack work against the Omi (2M link);
++		   connect() drops it to 1M for our own central role. */
++		Phy attackPhy;
++
+ 		BLEPayload slavePayload;
+ 		BLEPayload masterPayload;
+ 		BLEPayload temporaryPayload;
+diff --git a/src/main.cpp b/src/main.cpp
+index a5c3d7e..6f323b3 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -1,8 +1,12 @@
+ #include <stdbool.h>
+ #include <stdint.h>
++#include "nrf.h"
+ #include "core.h"
+ 
+ int main(void) {
++	/* UF2 surgery: app linked at 0x1000 above the Adafruit MBR; point VTOR at
++	   our own vector table so IRQs dispatch correctly. Run before any interrupt. */
++	SCB->VTOR = 0x1000;
+ 	Core core;
+ 	core.init();
+ 	core.loop();
+diff --git a/src/serial.h b/src/serial.h
+index 6f3a5e5..b599e88 100644
+--- a/src/serial.h
++++ b/src/serial.h
+@@ -25,7 +25,7 @@ class Core;
+ #define PREAMBLE_WHAD_1 0xAC
+ #define PREAMBLE_WHAD_2 0xBE
+ 
+-#define USBD_POWER_DETECTION    true
++#define USBD_POWER_DETECTION    false
+ #define CDC_ACM_COMM_INTERFACE  0
+ #define CDC_ACM_COMM_EPIN       NRF_DRV_USBD_EPIN2
+ 

@@ -1,0 +1,4 @@
+[submodule "takeover-poc/fw"]
+	path = takeover-poc/fw
+	url = https://github.com/AlxCzl/butterfly-xiaonrf.git
+	branch = main
