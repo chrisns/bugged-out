@@ -26,8 +26,8 @@
 
 LOG_MODULE_REGISTER(omi_mitm, LOG_LEVEL_INF);
 
-#define MAX_SVCS   8
-#define MAX_CHARS  32
+#define MAX_SVCS   16
+#define MAX_CHARS  48
 #define MAX_ATTRS  (MAX_SVCS + MAX_CHARS * 3)
 
 #define CACHE_LEN 64
@@ -509,7 +509,7 @@ static void dump_local_gatt(void)
  * Default 1 (bench/verify). Override at build time with
  * `west build -- -DDIAG_RANDOM_CLONE=0` for the field build. */
 #ifndef DIAG_RANDOM_CLONE
-#define DIAG_RANDOM_CLONE 1
+#define DIAG_RANDOM_CLONE 0
 #endif
 
 /* clone the target's address onto the impostor identity */

@@ -183,6 +183,28 @@
     <div class="hint" id="decState">Opus decoder: loaded on first use from jsDelivr. Raw and JSON exports always work offline.</div>
   </div>
 
+  <section class="section-header"><div class="sh-row"><h2 class="sh-title">From reading to a <em>man in the middle</em></h2></div></section>
+  <p class="section-lede">This page reads a device while its owner's phone is away. On hardware the attack goes further. A single Seeed XIAO nRF52840, about ten pounds, sits in the middle of the live link: it occupies the real device, mirrors its entire GATT database, clones its name and MAC, and impersonates it to the phone, then relays and rewrites traffic both ways. The same firmware is device-agnostic, so it is not an Omi tool; it occupies whatever unencrypted wearable is nearest.</p>
+  <div class="dash span">
+    <div class="dash-head"><span class="eyebrow on-paper">Proven on an Omi I own</span><h3>What the implant does</h3></div>
+    <div class="statrow">
+      <div class="stat"><div class="stat-num">12</div><div class="stat-cap">services mirrored into the clone</div></div>
+      <div class="stat"><div class="stat-num">20s</div><div class="stat-cap">live audio pulled through the clone</div></div>
+      <div class="stat"><div class="stat-num">1</div><div class="stat-cap">MAC cloned, so the phone cannot tell</div></div>
+      <div class="stat"><div class="stat-num">0</div><div class="stat-cap">vendor app involved</div></div>
+    </div>
+    <div class="kv">
+      <div class="k">Occupy and mirror</div><div class="v">the board takes the device's connection slot, walks its full GATT, and registers a byte-faithful copy: 12 services, 14 readable values cached at connect.</div>
+      <div class="k">Clone and impersonate</div><div class="v">it advertises the device's own name and MAC; a client connected believing it was the real device and read the real codec from the implant's cache.</div>
+      <div class="k">Relay audio</div><div class="v">it subscribes to the device's microphone stream and forwards every packet: 1001 frames, 20.0 seconds, decoded to valid Opus.</div>
+      <div class="k">Rewrite control</div><div class="v">a setting written to the clone was forwarded to the real device, which obeyed it, confirmed by the implant re-reading the device.</div>
+    </div>
+    <div class="concl">
+      One thing stops all of it, and it is not a custom codec or a vendor app: it is encryption. A device that bonds and encrypts its GATT cannot be mirrored without the pairing keys. <b>Limitless</b> and <b>Plaud</b> do this, and the same implant hits a wall against them. The cheap tier simply does not.
+    </div>
+    <div class="hint">Firmware, method and a device-by-device evidence file: <a href="https://github.com/chrisns/bugged-out/tree/main/takeover-poc">takeover-poc/</a>.</div>
+  </div>
+
   <section class="section-header"><div class="sh-row"><h2 class="sh-title">The <em>catalogue</em></h2></div></section>
   <p class="section-lede">Every recorder here announces itself over Bluetooth, so all of them are detectable, Limitless included. The six marked <span class="tag-live">live</span> are wired into this tool; the rest are catalogued so you can recognise them. "Audio" is whether the stream can actually be pulled: yes where shown, no for the one encrypted device, likely or unknown where nobody has put it on the air yet.</p>
   <div class="dash span" style="overflow-x:auto">

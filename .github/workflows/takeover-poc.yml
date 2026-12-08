@@ -158,6 +158,10 @@ jobs:
           # (random-MAC clone, the default in main.c).
           build_app omi-mitm     omi-mitm        -- -DDIAG_RANDOM_CLONE=0
           build_app omi-mitm     omi-mitm-verify -- -DDIAG_RANDOM_CLONE=1
+          # fake-wearable: synthetic rival peripheral, proves the attack is
+          # device-agnostic (open) and that encryption walls it (encrypted).
+          build_app fake-wearable fake-wearable-open
+          build_app fake-wearable fake-wearable-encrypted -- -DEXTRA_CONF_FILE=prj-encrypted.conf
           ls -l "$GITHUB_WORKSPACE/zephyr-dist"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -253,6 +257,10 @@ jobs:
           - `omi-mitm-verify.uf2` - same MITM, **bench** build: random-MAC clone,
             to sidestep a host's stale GATT cache when verifying the mirror.
           - `omi-jammer.uf2` - raw-radio jammer board.
+          - `fake-wearable-open.uf2` - synthetic rival peripheral with
+            unencrypted GATT: proves the MITM is device-agnostic.
+          - `fake-wearable-encrypted.uf2` - same peripheral with bonded/encrypted
+            GATT: proves encryption walls the attack.
           - `VictimBT.app.zip` - relocatable macOS victim-central harness.
 
           Standalone firmware flashes via the Adafruit UF2 bootloader (app @ 0x1000).
