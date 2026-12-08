@@ -18,7 +18,9 @@
      changes width (e.g. "Buzz it" -> "Buzzing (tap to stop)"). Stops the next tap
      from landing on the wrong control after a toggle reflows the row. */
   .dev-actions.held-grid { display:grid !important; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; align-items:stretch; }
-  .dev-actions.held-grid > button, .dev-actions.held-grid > .txt { width:100%; min-height:44px; box-sizing:border-box; }
+  /* min-height fits two lines, so a label that wraps (e.g. a long toggle state) does
+     not grow its grid row and push every lower control down. */
+  .dev-actions.held-grid > button, .dev-actions.held-grid > .txt { width:100%; min-height:52px; box-sizing:border-box; }
   .dev-actions.held-grid > .sy-release { grid-column:1 / -1; }
   .dev-actions.held-grid > .sy-rename { grid-column:1 / -1; display:flex; gap:8px; align-items:stretch; }
   .dev-actions.held-grid > .sy-rename .txt { flex:1 1 auto; min-height:44px; box-sizing:border-box; }
@@ -215,7 +217,7 @@
 
   <div class="dash span" id="ctrlPanel">
     <div class="dash-head"><span class="eyebrow on-paper">What you can do once connected</span><h3>Device control (write abuse)</h3></div>
-    <div class="hint" style="margin-top:0;margin-bottom:12px">Hold the one connection and every button here is a single plaintext GATT write the device accepts with no authentication: mute the mic, buzz it, change the gain, dim the recording LED to nothing, rename it, corrupt its clock, power it off, or wipe its storage. Buttons enable for the characteristics the connected device exposes (the full set on Omi, mute on Bee). Red ones are destructive and guarded by a confirm. Use on your own device only.</div>
+    <div class="hint" style="margin-top:0;margin-bottom:12px">Hold the one connection and every button here is a single plaintext GATT write the device accepts with no authentication: mute the mic, buzz it, change the gain, turn the recording light off, rename it, or corrupt its clock. Buttons enable only for the characteristics the connected device actually exposes (the full set on an Omi). The attack controls stay locked until you tick the authorisation box above. Use on your own device only.</div>
     <div class="row">
       <button id="cMute" class="btn" disabled>Mute mic (silent, durable)</button>
       <button id="cUnmute" class="btn" disabled>Unmute</button>
