@@ -79,20 +79,37 @@ Three standalone Zephyr applications, each a self-contained nRF Connect SDK
 app, plus the earlier radio-research firmware.
 
 - **[`bugged-out-mitm/`](bugged-out-mitm/)** — the generic GATT-proxy man-in-the-middle
-  described above. This is the deliverable. It is device-agnostic: it occupies
-  the strongest advertiser carrying a 128-bit vendor service, so it lands on
-  whatever unencrypted wearable is nearest.
+  described above, as a focused standalone app. It is where the four phases were
+  first proven, and it is device-agnostic: it occupies the strongest advertiser
+  carrying a 128-bit vendor service, so it lands on whatever unencrypted wearable
+  is nearest. `bugged-out-sentry` below now carries this same pipeline as a
+  runtime-selectable mode; this app stays as the minimal reference.
 - **[`bugged-out-takeover/`](bugged-out-takeover/)** — an earlier, fixed-profile takeover:
   occupy, buzz, impersonate, and inject a prepared Opus clip. Kept as the
   simpler, single-purpose appliance.
-- **[`bugged-out-sentry/`](bugged-out-sentry/)** — the defensive flip side: an "am I
-  being bugged?" detector. It scans every advertisement and matches it against a
-  signature table generated from [`sentry/signatures.json`](sentry/signatures.json)
-  (the catalogued recording-device beacons), records each hit (address, name, RSSI,
-  matched device, scope), and exposes a Sentry GATT so a phone or the
-  [Web Bluetooth page](../src/index.html#sentry) gets live detections and can drive a
-  buzz/takeover. The signature table is the research in
+- **[`bugged-out-sentry/`](bugged-out-sentry/)** — the one board that does
+  everything, offence and defence on a single chip. It scans every advertisement
+  and matches it against a signature table generated from
+  [`sentry/signatures.json`](sentry/signatures.json) (the catalogued
+  recording-device beacons), records each hit (address, name, RSSI, matched
+  device, scope), and exposes a Sentry GATT so a phone or the
+  [Web Bluetooth page](../src/index.html#sentry) gets live detections. From there
+  it drives, on command, a **buzz** (one haptic pulse), a **takeover** (occupy and
+  hold the target off-air from its own app), or a **full MITM** (occupy, mirror the
+  whole GATT, clone the target's identity onto a second BLE identity, advertise the
+  impersonating clone, and relay its notifications): the complete
+  [`bugged-out-mitm`](bugged-out-mitm/) pipeline, folded in as a mode you select at
+  runtime. The signature table is the research in
   [`docs-evidence/`](docs-evidence/) made executable.
+
+  **You never lose the board while it is impersonating something.** The control
+  advert and the clone each run as their own extended-advertising set, so a control
+  link opened before the MITM stays live and keeps driving the board throughout. If
+  that link is ever lost, a **USB console side-channel** is the guaranteed backstop:
+  over the same CDC console, independent of any radio, `l` lists detected devices
+  with an index, `s` prints the current mode and target, and `m`/`t`/`b`/`r` run
+  MITM / takeover / buzz / release against an index. Stranding the board in a MITM
+  with no BLE control and releasing it purely over USB is part of the bring-up test.
 - **[`bugged-out-jammer/`](bugged-out-jammer/)** — a raw-radio broadband sweep jammer (no BLE
   stack). Documented as much for its negative result as its positive one: a
   single-radio sweep cannot break an established BLE connection, because the
