@@ -11,7 +11,7 @@ __pycache__/
 victim_cmd.txt
 victim_app.log
 
-# Zephyr/NCS build output (omi-attacker, omi-mitm, omi-jammer, fake-wearable, ...)
+# Zephyr/NCS build output (bugged-out-takeover, bugged-out-mitm, bugged-out-jammer, fake-wearable, ...)
 # note: build-*/ (dirs) catches fake-wearable's build-open/ build-enc/ while
 # leaving build-fw.sh and build-victimbt.sh (files) tracked.
 build/
@@ -24,7 +24,7 @@ sniffle/
 # CI (build-victimbt.sh) builds the shippable, relocatable VictimBT.app.
 VictimBT.app/
 # Raw/captured audio: large, and captures may be sensitive. The demo clip is
-# compiled into firmware via omi-attacker/src/victory_audio.h, so the raw
+# compiled into firmware via bugged-out-takeover/src/victory_audio.h, so the raw
 # .wav / .frames.bin are build inputs, not shipped sources.
 *.wav
 *.frames.bin

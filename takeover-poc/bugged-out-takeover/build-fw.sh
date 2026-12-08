@@ -2,7 +2,7 @@
 # Build the multi-role Omi-attacker firmware for the Seeed XIAO nRF52840 inside
 # the NCS v2.7.0 toolchain env, producing a UF2 to flash via the Adafruit bootloader.
 set -euo pipefail
-APP="/Users/cns/httpdocs/bugged-out/takeover-poc/omi-mitm"
+APP="/Users/cns/httpdocs/bugged-out/takeover-poc/bugged-out-takeover"
 WS="/opt/nordic/ncs/v2.7.0"
 
 nrfutil toolchain-manager launch --ncs-version v2.7.0 -- bash -c "

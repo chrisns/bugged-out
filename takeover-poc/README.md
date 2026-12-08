@@ -42,7 +42,7 @@ than from hardware I can hold.
 ## What the rig proves, end to end
 
 Everything runs on one chip, built in four phases so each is independently
-testable. All four are implemented in [`omi-mitm/`](omi-mitm/) and have been run
+testable. All four are implemented in [`bugged-out-mitm/`](bugged-out-mitm/) and have been run
 against a real Omi.
 
 | Phase | Capability | Proof on hardware |
@@ -78,14 +78,22 @@ whole window.
 Three standalone Zephyr applications, each a self-contained nRF Connect SDK
 app, plus the earlier radio-research firmware.
 
-- **[`omi-mitm/`](omi-mitm/)** — the generic GATT-proxy man-in-the-middle
+- **[`bugged-out-mitm/`](bugged-out-mitm/)** — the generic GATT-proxy man-in-the-middle
   described above. This is the deliverable. It is device-agnostic: it occupies
   the strongest advertiser carrying a 128-bit vendor service, so it lands on
   whatever unencrypted wearable is nearest.
-- **[`omi-attacker/`](omi-attacker/)** — an earlier, fixed-profile takeover:
+- **[`bugged-out-takeover/`](bugged-out-takeover/)** — an earlier, fixed-profile takeover:
   occupy, buzz, impersonate, and inject a prepared Opus clip. Kept as the
   simpler, single-purpose appliance.
-- **[`omi-jammer/`](omi-jammer/)** — a raw-radio broadband sweep jammer (no BLE
+- **[`bugged-out-sentry/`](bugged-out-sentry/)** — the defensive flip side: an "am I
+  being bugged?" detector. It scans every advertisement and matches it against a
+  signature table generated from [`sentry/signatures.json`](sentry/signatures.json)
+  (the catalogued recording-device beacons), records each hit (address, name, RSSI,
+  matched device, scope), and exposes a Sentry GATT so a phone or the
+  [Web Bluetooth page](../src/sentry.html) gets live detections and can drive a
+  buzz/takeover. The signature table is the research in
+  [`docs-evidence/`](docs-evidence/) made executable.
+- **[`bugged-out-jammer/`](bugged-out-jammer/)** — a raw-radio broadband sweep jammer (no BLE
   stack). Documented as much for its negative result as its positive one: a
   single-radio sweep cannot break an established BLE connection, because the
   link frequency-hops across 37 channels and one radio covers one at a time, so
@@ -104,13 +112,13 @@ The three Zephyr apps build inside the NCS v2.7.0 toolchain for the
 `xiao_ble` board:
 
 ```
-bash omi-mitm/build-fw.sh      # -> omi-mitm/build/zephyr/zephyr.uf2 (+ .hex)
+bash bugged-out-mitm/build-fw.sh      # -> bugged-out-mitm/build/zephyr/zephyr.uf2 (+ .hex)
 ```
 
 which wraps:
 
 ```
-west build -b xiao_ble -p always -S cdc-acm-console -s omi-mitm -d omi-mitm/build
+west build -b xiao_ble -p always -S cdc-acm-console -s bugged-out-mitm -d bugged-out-mitm/build
 ```
 
 Each app carries a `boards/xiao_ble.overlay` that relinks the image to `0x1000`.
@@ -123,7 +131,7 @@ reclaims the old SoftDevice region for code. CI builds all three apps in the
 GitHub Release on each push to `main`
 ([`.github/workflows/takeover-poc.yml`](../.github/workflows/takeover-poc.yml)).
 
-`omi-mitm` ships with `DIAG_RANDOM_CLONE` set to `1` in `src/main.c`: the clone
+`bugged-out-mitm` ships with `DIAG_RANDOM_CLONE` set to `1` in `src/main.c`: the clone
 takes a fresh random address, which is convenient for verifying against a test
 host without fighting a stale per-MAC GATT cache. For a real impersonation,
 where the victim's phone must auto-reconnect to the clone, set it to `0` so the
@@ -136,7 +144,7 @@ port at 1200 baud, which the firmware treats as a request to reboot into the
 UF2 bootloader (`bootloader_touch_thread`), then copies the new image:
 
 ```
-.venv/bin/python touchflash.py /dev/cu.usbmodem1103 omi-mitm/build/zephyr/zephyr.uf2
+.venv/bin/python touchflash.py /dev/cu.usbmodem1103 bugged-out-mitm/build/zephyr/zephyr.uf2
 ```
 
 The console and log port is the **second** CDC interface of each board's pair

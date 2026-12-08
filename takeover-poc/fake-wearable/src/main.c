@@ -4,7 +4,7 @@
  *
  *   1. Device-agnosticism. This advertises a NON-Omi profile (a "Fieldy"-shaped
  *      128-bit audio service, taken from the public catalogue) with its own
- *      characteristic layout. If the omi-mitm implant occupies, mirrors, clones
+ *      characteristic layout. If the bugged-out-mitm implant occupies, mirrors, clones
  *      and relays a profile it has never been told about, the attack is generic.
  *
  *   2. That encryption is the fix. Build the SAME peripheral with

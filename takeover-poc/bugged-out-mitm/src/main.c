@@ -24,7 +24,7 @@
 #include <zephyr/logging/log.h>
 #include <hal/nrf_power.h>
 
-LOG_MODULE_REGISTER(omi_mitm, LOG_LEVEL_INF);
+LOG_MODULE_REGISTER(bugged_out_mitm, LOG_LEVEL_INF);
 
 #define MAX_SVCS   16
 #define MAX_CHARS  48

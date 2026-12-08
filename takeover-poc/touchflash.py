@@ -4,7 +4,7 @@ bootloader, then copy the UF2. Usage: touchflash.py <console_port> [uf2]"""
 import serial, time, os, sys, subprocess, glob
 port = sys.argv[1]
 uf2  = sys.argv[2] if len(sys.argv) > 2 else \
-    "/Users/cns/httpdocs/bugged-out/takeover-poc/omi-attacker/build/zephyr/zephyr.uf2"
+    "/Users/cns/httpdocs/bugged-out/takeover-poc/bugged-out-takeover/build/zephyr/zephyr.uf2"
 DRIVE="/Volumes/XIAO-SENSE"
 print(f"[touchflash] 1200bps touch on {port}")
 try:
