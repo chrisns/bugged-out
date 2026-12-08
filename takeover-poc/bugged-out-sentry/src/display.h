@@ -21,6 +21,7 @@ struct disp_state {
 };
 
 int  display_init(void);                    /* 0 on success, negative if the panel is absent */
+void display_test(void);                     /* boot self-test: solid red, green, blue fills */
 void display_show(const struct disp_state *s);
 
 #endif /* SENTRY_DISPLAY_H */

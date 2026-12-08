@@ -92,6 +92,24 @@ static void batt_ring(int pct, uint16_t fg)
 	}
 }
 
+/* Push the whole framebuffer in strips (one big write overruns the SPI one-shot limit). */
+static void blit_all(void)
+{
+	for (int y = 0; y < H; y += STRIP_H) {
+		int h = (y + STRIP_H <= H) ? STRIP_H : (H - y);
+		struct display_buffer_descriptor desc = {
+			.buf_size = (size_t)W * h * sizeof(uint16_t), .width = W, .pitch = W, .height = h };
+		display_write(disp, 0, y, &desc, &fb[y * W]);
+	}
+}
+
+/* Boot self-test: solid red, green, blue. If these show, the panel + SPI + blit work. */
+void display_test(void)
+{
+	static const uint16_t cols[3] = { RGB(0xFF,0,0), RGB(0,0xFF,0), RGB(0,0,0xFF) };
+	for (int i = 0; i < 3; i++) { clear(cols[i]); blit_all(); k_msleep(450); }
+}
+
 int display_init(void)
 {
 	disp = DEVICE_DT_GET(DT_CHOSEN(zephyr_display));
@@ -152,12 +170,5 @@ void display_show(const struct disp_state *s)
 	else strcpy(line, "-- %");
 	draw_text_center(CX, 190, line, 2, s->charging ? C_GREEN : (s->batt_pct >= 0 && s->batt_pct < 15 ? C_RED : C_PINK));
 
-	/* Blit in horizontal strips. A single 240x240 (115 KB) write overruns the SPI/driver
-	 * one-shot transfer limit and paints nothing; the working reference writes in strips. */
-	for (int y = 0; y < H; y += STRIP_H) {
-		int h = (y + STRIP_H <= H) ? STRIP_H : (H - y);
-		struct display_buffer_descriptor desc = {
-			.buf_size = (size_t)W * h * sizeof(uint16_t), .width = W, .pitch = W, .height = h };
-		display_write(disp, 0, y, &desc, &fb[y * W]);
-	}
+	blit_all();   /* strip blit: a single 115 KB write overruns the SPI one-shot limit */
 }

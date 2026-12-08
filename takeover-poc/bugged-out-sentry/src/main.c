@@ -1375,10 +1375,11 @@ static int batt_read_pct(void)
 
 /* Status screen: once a second, snapshot the board state and redraw the round display.
  * The framebuffer lives in display.c (static), so this thread's stack stays small. */
+static bool display_ok;   /* set by main() before BLE, so the thread needn't re-init */
 static void display_thread(void)
 {
-	k_msleep(1200);   /* let the panel driver and USB console settle */
-	if (display_init() != 0) { LOG_WRN("display disabled (no panel)"); return; }
+	k_msleep(1500);   /* main() has already brought the panel up before BLE */
+	if (!display_ok) { LOG_WRN("display disabled (no panel)"); return; }
 	struct disp_state st;
 	while (1) {
 		st.epoch = now_epoch();
@@ -1402,6 +1403,9 @@ int main(void)
 	gpio_pin_configure_dt(&led_r, GPIO_OUTPUT_INACTIVE);
 	gpio_pin_configure_dt(&led_g, GPIO_OUTPUT_INACTIVE);
 	gpio_pin_configure_dt(&led_b, GPIO_OUTPUT_INACTIVE);
+
+	/* Bring the panel up before BLE so the status screen appears immediately. */
+	display_ok = (display_init() == 0);
 
 	int err = bt_enable(NULL);
 	if (err) { LOG_ERR("bt_enable failed (%d)", err); return 0; }
