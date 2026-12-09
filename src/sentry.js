@@ -11,6 +11,16 @@ const INFO = "b0dd1e55-0005-4b7a-9c3e-0f1a2b3c4d5e";   // read-back of the held 
 // of history on subscribe, then live). A fallback view if the on-board screen is dead.
 const LOG_SVC  = "b0dd1e55-0010-4b7a-9c3e-0f1a2b3c4d5e";
 const LOG_CHAR = "b0dd1e55-0011-4b7a-9c3e-0f1a2b3c4d5e";
+const LOG_CTRL = "b0dd1e55-0012-4b7a-9c3e-0f1a2b3c4d5e";   // write 'A' all stored / 'B' this boot / 'L' live
+let logCtrlChar = null;
+// The sentry control interface is PIN-protected: subscribing/commanding needs an
+// authenticated (paired) link. The OS shows its own passkey prompt; we never display
+// or log the passkey itself (this page is public). This spots that class of failure.
+function isAuthErr(e){
+  const s = (e && (e.name + " " + e.message) || "").toLowerCase();
+  return s.includes("security") || s.includes("authenticat") || s.includes("not allowed") ||
+         s.includes("notallowed") || s.includes("network") || s.includes("encrypt") || s.includes("paired");
+}
 
 const $ = (id) => document.getElementById(id);
 const devs = new Map();           // addr -> record
@@ -58,6 +68,14 @@ function ingestFwLog(text){
   const lines = pane.textContent.split("\n");
   if (lines.length > 600) pane.textContent = lines.slice(-600).join("\n");
   pane.scrollTop = pane.scrollHeight;
+}
+// Firmware-log replay control (char 0012): 'A' all stored (can be large), 'B' this boot, 'L' live.
+function setLogButtons(on){ ["sy-logAll","sy-logBoot","sy-logLive"].forEach(id=>{ const b=$(id); if(b) b.disabled=!on; }); }
+function writeLogCtrl(ch, label){
+  if(!logCtrlChar){ log("firmware-log control unavailable"); return; }
+  logCtrlChar.writeValue(new TextEncoder().encode(ch))
+    .then(()=>log("firmware log: "+label))
+    .catch(e=>{ if(isAuthErr(e)) log("firmware-log control needs pairing: enter the sentry passkey when prompted"); else log("log ctrl error: "+e); });
 }
 
 // RSSI (dBm) -> warmer/colder. -35 hot, -95 cold.
@@ -418,8 +436,10 @@ async function connect(){
     const svc = await server.getPrimaryService(SVC);
     const det = await svc.getCharacteristic(DET);
     cmdChar = await svc.getCharacteristic(CMD);
-    // Subscribe to every channel BEFORE writing anything, so no GATT write races
-    // startNotifications and so we catch the status the clock-set triggers below.
+    // The control interface is PIN-protected, so subscribing to detections is the first
+    // authenticated step: it triggers the OS pairing/passkey prompt. Pair once here and
+    // every other channel + command is then on the authenticated link.
+    log("pairing with the sentry: enter the sentry passkey if your OS/browser asks");
     await det.startNotifications();
     det.addEventListener("characteristicvaluechanged", onDetection);
     try {
@@ -437,8 +457,10 @@ async function connect(){
       const lc = await lsvc.getCharacteristic(LOG_CHAR);
       await lc.startNotifications();
       lc.addEventListener("characteristicvaluechanged", onFwLog);
+      try { logCtrlChar = await lsvc.getCharacteristic(LOG_CTRL); } catch(e){ logCtrlChar = null; }
+      setLogButtons(!!logCtrlChar);
       log("firmware log attached (device console over BLE)");
-    } catch(e){ log("firmware-log channel unavailable (older board firmware): "+e); }
+    } catch(e){ setLogButtons(false); log("firmware-log channel unavailable (older board firmware): "+e); }
     $("sy-connState").textContent = "connected"; $("sy-connState").className = "pill good";
     $("sy-btnConnect").disabled = true; $("sy-btnDisconnect").disabled = false;
     log("connected to "+(dev.name||"sentry")+"; listening for detections");
@@ -446,7 +468,11 @@ async function connect(){
     // initial state snapshot: if it is already holding/MITMing a target, the UI shows it
     // rather than falsely claiming "scanning".
     await setBoardClock();
-  }catch(e){ log("connect error: "+e); }
+  }catch(e){
+    if (isAuthErr(e)) log("pairing needed: this board is PIN-protected. Enter the sentry passkey when your OS prompts, then press Connect again.");
+    else log("connect error: "+e);
+    try { if (server && server.connected) server.disconnect(); } catch(_){}
+  }
 }
 function onDisc(){
   const wasHolding = !!targetMac || !!pendingAddr;   // dropped mid-hold OR mid-takeover: the board may STILL be holding the target
@@ -455,6 +481,7 @@ function onDisc(){
   targetMac=null; targetMode="scan"; buzzLatched=false; buzzPending=false; micMuted=false; ledOff=false; optGain=null; savedGain=6; renameDraft=null;
   pendingAddr=null; clearTimeout(pendTimer); mitmVictim=false; mitmFwd=0; heldInfo=null;
   fwLogBuf="";   // drop any half-received firmware-log line so a reconnect's replay starts clean
+  logCtrlChar=null; setLogButtons(false);
   devs.clear();   // the list is live-from-board; drop it so no stale cards linger across a reconnect
   if (wasHolding) {
     $("sy-mode").textContent="board state unknown"; $("sy-mode").className="pill bad";
@@ -512,6 +539,8 @@ function startDemo(){
       return; }
   }
   cmdChar = { writeValue: (buf)=>{ handle(new Uint8Array(buf.buffer ? buf.buffer : buf)); return Promise.resolve(); } };
+  logCtrlChar = { writeValue: (buf)=>{ const c=new TextDecoder().decode(buf); ingestFwLog("[demo] firmware log replay mode -> "+c+"\r\n"); return Promise.resolve(); } };
+  setLogButtons(true);
   setBoardClock = ()=>{};   // demo seeds its own clock
   $("sy-connState").textContent="connected (demo)"; $("sy-connState").className="pill good";
   $("sy-btnConnect").disabled=true; $("sy-btnDisconnect").disabled=false;
@@ -551,6 +580,10 @@ if ($("sy-btnConnect")) {
   };
   if ($("sy-btnClearLog")) $("sy-btnClearLog").onclick = ()=>{ const c=$("sy-console"); if(c) c.textContent=""; };
   if ($("sy-btnClearFwLog")) $("sy-btnClearFwLog").onclick = ()=>{ const c=$("sy-fwlog"); if(c) c.textContent=""; fwLogBuf=""; };
+  if ($("sy-logAll"))  $("sy-logAll").onclick  = ()=>writeLogCtrl("A","replaying ALL stored history (this can take a while)");
+  if ($("sy-logBoot")) $("sy-logBoot").onclick = ()=>writeLogCtrl("B","replaying from this boot");
+  if ($("sy-logLive")) $("sy-logLive").onclick = ()=>writeLogCtrl("L","live only");
+  setLogButtons(false);   // enabled once the log service is attached on connect
   if ($("sy-arm")) $("sy-arm").onchange = (e)=>{ armed = e.target.checked; const w=e.target.closest(".arm"); if(w) w.classList.toggle("on", armed); log(armed?"attack controls ARMED":"attack controls locked"); render(); };
   setInterval(render, 5000);   // prune devices that have gone quiet, keep count/nearest honest
   if (new URLSearchParams(location.search).get("demo") === "1") startDemo();
