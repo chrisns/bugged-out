@@ -55,19 +55,40 @@ function log(m){ const c=$("sy-console"); if(!c) return; c.textContent += m+"\n"
 
 // Firmware log stream (device console over BLE). Chunks can split mid-line, so buffer
 // until a newline; strip CRLF; cap the pane so it can't grow without bound.
-let fwLogBuf = "";
+let fwLogBuf = "";       // partial chunk awaiting a newline
+let fwLogFull = "";      // the COMPLETE received log, for Download ('All stored' can be MBs)
 function onFwLog(ev){ ingestFwLog(new TextDecoder().decode(ev.target.value)); }
 function ingestFwLog(text){
+  fwLogFull += text;
+  if (fwLogFull.length > 12*1024*1024) fwLogFull = fwLogFull.slice(-10*1024*1024);   // safety cap ~12MB
   const pane = $("sy-fwlog"); if(!pane) return;
   fwLogBuf += text;
-  let nl;
+  let nl, added = "";
   while ((nl = fwLogBuf.indexOf("\n")) >= 0){
-    pane.textContent += fwLogBuf.slice(0, nl).replace(/\r$/, "") + "\n";
+    added += fwLogBuf.slice(0, nl).replace(/\r$/, "") + "\n";
     fwLogBuf = fwLogBuf.slice(nl + 1);
   }
-  const lines = pane.textContent.split("\n");
-  if (lines.length > 600) pane.textContent = lines.slice(-600).join("\n");
+  if (!added) return;
+  pane.textContent += added;
+  // Trim the visible pane to the last 600 lines only when it grows large, not on every
+  // chunk, so a multi-MB 'All stored' replay doesn't turn into O(n^2) DOM churn.
+  if (pane.textContent.length > 100000){
+    const lines = pane.textContent.split("\n");
+    if (lines.length > 600) pane.textContent = lines.slice(-600).join("\n");
+  }
   pane.scrollTop = pane.scrollHeight;
+}
+// Save the complete received firmware log as a .txt (the pane only shows the tail).
+function downloadFwLog(){
+  const text = fwLogFull || ($("sy-fwlog") ? $("sy-fwlog").textContent : "");
+  if (!text){ log("no firmware log captured yet"); return; }
+  const blob = new Blob([text], { type: "text/plain" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "sentry-firmware-log-" + new Date().toISOString().replace(/[:.]/g, "-") + ".txt";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 2000);
+  log("firmware log downloaded (" + text.length + " bytes)");
 }
 // Firmware-log replay control (char 0012): 'A' all stored (can be large), 'B' this boot, 'L' live.
 function setLogButtons(on){ ["sy-logAll","sy-logBoot","sy-logLive"].forEach(id=>{ const b=$(id); if(b) b.disabled=!on; }); }
@@ -480,7 +501,7 @@ function onDisc(){
   $("sy-btnConnect").disabled=false; $("sy-btnDisconnect").disabled=true; cmdChar=null;
   targetMac=null; targetMode="scan"; buzzLatched=false; buzzPending=false; micMuted=false; ledOff=false; optGain=null; savedGain=6; renameDraft=null;
   pendingAddr=null; clearTimeout(pendTimer); mitmVictim=false; mitmFwd=0; heldInfo=null;
-  fwLogBuf="";   // drop any half-received firmware-log line so a reconnect's replay starts clean
+  fwLogBuf=""; fwLogFull="";   // reset the firmware-log capture so a reconnect's replay starts clean (no dupes)
   logCtrlChar=null; setLogButtons(false);
   devs.clear();   // the list is live-from-board; drop it so no stale cards linger across a reconnect
   if (wasHolding) {
@@ -579,7 +600,8 @@ if ($("sy-btnConnect")) {
     } else if (server && server.connected) { server.disconnect(); }
   };
   if ($("sy-btnClearLog")) $("sy-btnClearLog").onclick = ()=>{ const c=$("sy-console"); if(c) c.textContent=""; };
-  if ($("sy-btnClearFwLog")) $("sy-btnClearFwLog").onclick = ()=>{ const c=$("sy-fwlog"); if(c) c.textContent=""; fwLogBuf=""; };
+  if ($("sy-btnClearFwLog")) $("sy-btnClearFwLog").onclick = ()=>{ const c=$("sy-fwlog"); if(c) c.textContent=""; fwLogBuf=""; fwLogFull=""; };
+  if ($("sy-btnDownloadFwLog")) $("sy-btnDownloadFwLog").onclick = downloadFwLog;
   if ($("sy-logAll"))  $("sy-logAll").onclick  = ()=>writeLogCtrl("A","replaying ALL stored history (this can take a while)");
   if ($("sy-logBoot")) $("sy-logBoot").onclick = ()=>writeLogCtrl("B","replaying from this boot");
   if ($("sy-logLive")) $("sy-logLive").onclick = ()=>writeLogCtrl("L","live only");
