@@ -7,6 +7,10 @@ const DET = "b0dd1e55-0002-4b7a-9c3e-0f1a2b3c4d5e";
 const CMD = "b0dd1e55-0003-4b7a-9c3e-0f1a2b3c4d5e";
 const STA = "b0dd1e55-0004-4b7a-9c3e-0f1a2b3c4d5e";
 const INFO = "b0dd1e55-0005-4b7a-9c3e-0f1a2b3c4d5e";   // read-back of the held device's settings
+// Firmware log: a SEPARATE GATT service that streams the board's own log (replays ~4KB
+// of history on subscribe, then live). A fallback view if the on-board screen is dead.
+const LOG_SVC  = "b0dd1e55-0010-4b7a-9c3e-0f1a2b3c4d5e";
+const LOG_CHAR = "b0dd1e55-0011-4b7a-9c3e-0f1a2b3c4d5e";
 
 const $ = (id) => document.getElementById(id);
 const devs = new Map();           // addr -> record
@@ -38,6 +42,23 @@ function heldName(){ if(!targetMac) return ""; for(const d of devs.values()) if(
 function flash(b){ if(!b) return; b.classList.add("flash"); setTimeout(()=>b.classList.remove("flash"), 450); }
 
 function log(m){ const c=$("sy-console"); if(!c) return; c.textContent += m+"\n"; c.scrollTop=c.scrollHeight; }
+
+// Firmware log stream (device console over BLE). Chunks can split mid-line, so buffer
+// until a newline; strip CRLF; cap the pane so it can't grow without bound.
+let fwLogBuf = "";
+function onFwLog(ev){ ingestFwLog(new TextDecoder().decode(ev.target.value)); }
+function ingestFwLog(text){
+  const pane = $("sy-fwlog"); if(!pane) return;
+  fwLogBuf += text;
+  let nl;
+  while ((nl = fwLogBuf.indexOf("\n")) >= 0){
+    pane.textContent += fwLogBuf.slice(0, nl).replace(/\r$/, "") + "\n";
+    fwLogBuf = fwLogBuf.slice(nl + 1);
+  }
+  const lines = pane.textContent.split("\n");
+  if (lines.length > 600) pane.textContent = lines.slice(-600).join("\n");
+  pane.scrollTop = pane.scrollHeight;
+}
 
 // RSSI (dBm) -> warmer/colder. -35 hot, -95 cold.
 function warmth(rssi){
@@ -391,7 +412,7 @@ function ingestStatus(r){
 async function connect(){
   try{
     log("requesting sentry board ...");
-    const dev = await navigator.bluetooth.requestDevice({ filters:[{ services:[SVC] }], optionalServices:[SVC] });
+    const dev = await navigator.bluetooth.requestDevice({ filters:[{ services:[SVC] }], optionalServices:[SVC, LOG_SVC] });
     dev.addEventListener("gattserverdisconnected", onDisc);
     server = await dev.gatt.connect();
     const svc = await server.getPrimaryService(SVC);
@@ -411,6 +432,13 @@ async function connect(){
       await inf.startNotifications();
       inf.addEventListener("characteristicvaluechanged", onInfo);
     } catch(e){ log("info channel unavailable (update the board firmware): "+e); }
+    try {
+      const lsvc = await server.getPrimaryService(LOG_SVC);
+      const lc = await lsvc.getCharacteristic(LOG_CHAR);
+      await lc.startNotifications();
+      lc.addEventListener("characteristicvaluechanged", onFwLog);
+      log("firmware log attached (device console over BLE)");
+    } catch(e){ log("firmware-log channel unavailable (older board firmware): "+e); }
     $("sy-connState").textContent = "connected"; $("sy-connState").className = "pill good";
     $("sy-btnConnect").disabled = true; $("sy-btnDisconnect").disabled = false;
     log("connected to "+(dev.name||"sentry")+"; listening for detections");
@@ -426,6 +454,7 @@ function onDisc(){
   $("sy-btnConnect").disabled=false; $("sy-btnDisconnect").disabled=true; cmdChar=null;
   targetMac=null; targetMode="scan"; buzzLatched=false; buzzPending=false; micMuted=false; ledOff=false; optGain=null; savedGain=6; renameDraft=null;
   pendingAddr=null; clearTimeout(pendTimer); mitmVictim=false; mitmFwd=0; heldInfo=null;
+  fwLogBuf="";   // drop any half-received firmware-log line so a reconnect's replay starts clean
   devs.clear();   // the list is live-from-board; drop it so no stale cards linger across a reconnect
   if (wasHolding) {
     $("sy-mode").textContent="board state unknown"; $("sy-mode").className="pill bad";
@@ -496,6 +525,11 @@ function startDemo(){
         rssi: Math.max(-95,Math.min(-35,s.rssi+jitter)), scope:s.scope, n:s._n, first:s._first, last:now() });
     });
     if(held&&held.mode==="mitm"&&held.victim){ held.fwd += 8 + Math.floor(Math.random()*6); emitStatus(); }
+    // synthetic firmware-log line so the device-console pane is demonstrable in rehearsal
+    { const e=clock||now(), p=n=>String(n).padStart(2,"0");
+      const msg = held ? ("holding "+held.seed.dev+(held.mode==="mitm"?(" relay fwd="+(held.fwd||0)):""))
+                       : ("scan match: Omi F9:F0:36:17:1A:5E rssi "+(-40-Math.floor(Math.random()*12)));
+      ingestFwLog("["+p(Math.floor(e/3600)%24)+":"+p(Math.floor(e/60)%60)+":"+p(e%60)+".000,000] <inf> bugged_out_sentry: "+msg+"\r\n"); }
   }
   tick(); const demoTimer = setInterval(tick, 2000);
   $("sy-btnDisconnect").onclick = ()=>{   // real teardown in demo (there is no BLE link to drop)
@@ -516,6 +550,7 @@ if ($("sy-btnConnect")) {
     } else if (server && server.connected) { server.disconnect(); }
   };
   if ($("sy-btnClearLog")) $("sy-btnClearLog").onclick = ()=>{ const c=$("sy-console"); if(c) c.textContent=""; };
+  if ($("sy-btnClearFwLog")) $("sy-btnClearFwLog").onclick = ()=>{ const c=$("sy-fwlog"); if(c) c.textContent=""; fwLogBuf=""; };
   if ($("sy-arm")) $("sy-arm").onchange = (e)=>{ armed = e.target.checked; const w=e.target.closest(".arm"); if(w) w.classList.toggle("on", armed); log(armed?"attack controls ARMED":"attack controls locked"); render(); };
   setInterval(render, 5000);   // prune devices that have gone quiet, keep count/nearest honest
   if (new URLSearchParams(location.search).get("demo") === "1") startDemo();
