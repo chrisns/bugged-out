@@ -39,7 +39,10 @@ let optGain = null;              // optimistic mic-gain while a change is in fli
 let buzzPending = false;          // a buzz toggle is in flight; ignore further taps until it settles
 let renameDraft = null;           // preserve a half-typed new name across re-renders (reset on target change)
 let armed = false;                // attack controls are locked until the operator ticks the authorisation box
-const STALE_MS = 20000;           // drop a device from the live list if unheard this long
+const STALE_MS = 90000;           // drop a device from the live list if unheard this long. Generous so a
+                                  // bonded recorder that advertises only every 30-60s (e.g. Plaud) stays on
+                                  // the list between adverts instead of flickering out. The board also replays
+                                  // its whole detection table on subscribe, so everything shows on connect.
 
 // Bare MAC from an address string (drops the " (random)"/" (public)" suffix), upper-cased.
 function macOf(s){ const m = (s||"").match(/([0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5})/); return m ? m[1].toUpperCase() : null; }
@@ -91,7 +94,7 @@ function downloadFwLog(){
   log("firmware log downloaded (" + text.length + " bytes)");
 }
 // Firmware-log replay control (char 0012): 'A' all stored (can be large), 'B' this boot, 'L' live.
-function setLogButtons(on){ ["sy-logAll","sy-logBoot","sy-logLive"].forEach(id=>{ const b=$(id); if(b) b.disabled=!on; }); }
+function setLogButtons(on){ ["sy-logAll","sy-logBoot","sy-logLive","sy-btnDeleteLog"].forEach(id=>{ const b=$(id); if(b) b.disabled=!on; }); }
 function writeLogCtrl(ch, label){
   if(!logCtrlChar){ log("firmware-log control unavailable"); return; }
   logCtrlChar.writeValue(new TextEncoder().encode(ch))
@@ -605,6 +608,9 @@ if ($("sy-btnConnect")) {
   if ($("sy-logAll"))  $("sy-logAll").onclick  = ()=>writeLogCtrl("A","replaying ALL stored history (this can take a while)");
   if ($("sy-logBoot")) $("sy-logBoot").onclick = ()=>writeLogCtrl("B","replaying from this boot");
   if ($("sy-logLive")) $("sy-logLive").onclick = ()=>writeLogCtrl("L","live only");
+  if ($("sy-btnDeleteLog")) $("sy-btnDeleteLog").onclick = ()=>{
+    if (confirm("Erase the sentry's stored log on the board? This wipes the flash log and cannot be undone.")) writeLogCtrl("X","erasing stored log (10-30s)...");
+  };
   setLogButtons(false);   // enabled once the log service is attached on connect
   if ($("sy-arm")) $("sy-arm").onchange = (e)=>{ armed = e.target.checked; const w=e.target.closest(".arm"); if(w) w.classList.toggle("on", armed); log(armed?"attack controls ARMED":"attack controls locked"); render(); };
   setInterval(render, 5000);   // prune devices that have gone quiet, keep count/nearest honest
